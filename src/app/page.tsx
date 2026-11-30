@@ -4,6 +4,7 @@ import Link from '@/components/link';
 import type { ReactNode } from 'react';
 import { Icon, ProgressBar, TabBar, TopBar, type IconName } from '@/components/ui';
 import { useAccount } from '@/components/account';
+import { useBattleWatch } from '@/components/battle-watch';
 import { LEVEL_TITLES, STAGE_COUNT } from '@/game/bank';
 import { currentLevel, currentStageFor, totalStars } from '@/game/progress';
 
@@ -36,6 +37,7 @@ function HomeCard({ href, icon, title, desc, progress, foot, tone }: CardProps) 
 
 export default function Home() {
   const { ready, profile, progress: p } = useAccount();
+  const battle = useBattleWatch();
   if (!ready) return null;
   const L = currentLevel(p);
   const n = currentStageFor(p, !!profile);
@@ -61,7 +63,8 @@ export default function Home() {
           progress={cleared / STAGE_COUNT}
           foot={<>{n ? `LV.${n} 도전 중` : profile ? '모두 깼어요' : '로그인하면 LV.11부터 이어서 해요'} · <Icon name="star" size={16} className="text-brand" /> {totalStars(p)}</>}
         />
-        <HomeCard tone="off" icon="bolt" title="친구 대결" desc="곧 열려요" />
+        <HomeCard tone="surface" href="/battle" icon="bolt" title="친구 대결" desc="친구와 같은 퍼즐로 누가 먼저 푸는지 겨뤄요"
+          foot={battle.active ? '진행 중인 대결이 있어요' : profile ? '접속 중인 친구에게 신청해요' : '로그인하면 겨룰 수 있어요'} />
       </main>
       <TabBar active="/" />
     </>
