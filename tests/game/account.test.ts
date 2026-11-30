@@ -5,7 +5,7 @@ type Fake = {
   userError?: { name: string; message: string };
   user?: { id: string; email: string } | null;
   profiles?: object[]; stage_clears?: object[]; level_clears?: object[]; example_clears?: object[];
-  errors?: Partial<Record<'profiles' | 'stage_clears' | 'level_clears' | 'example_clears', { message: string }>>;
+  errors?: Partial<Record<'profiles' | 'stage_clears' | 'level_clears' | 'example_clears', { message: string; code?: string }>>;
   rpc?: unknown; rpcError?: { message: string; code?: string }; rpcThrows?: boolean;
 };
 // from(t).select()와 rpc(name, args)만 흉내 낸 가짜. select 결과는 await할 수 있다.
@@ -77,4 +77,17 @@ test('submitExample은 mark_example을 부른다', async () => {
   expect(await submitExample(fakeSb({ rpc: { points_added: 0, points: 13 } }), 2)).toEqual({ ok: true, pointsAdded: 0, points: 13 });
   expect(calls.at(-1)).toEqual(['mark_example', { p_level: 2 }]);
   expect(await submitExample(fakeSb({ rpcError: { message: 'locked' } }), 3)).toEqual({ ok: false, error: 'locked' });
+});
+
+test('example_clears 표가 아직 없으면 examplesDone은 [] (다른 오류는 예외)', async () => {
+  const user = { id: 'u', email: 'a@b.c' };
+  const profiles = [{ id: 'u', nickname: 'x', friend_code: 'K', points: 0 }];
+  for (const e of [
+    { code: '42P01', message: 'relation "public.example_clears" does not exist' },
+    { code: 'PGRST205', message: "Could not find the table 'public.example_clears' in the schema cache" },
+  ]) {
+    const r = await fetchAccount(fakeSb({ user, profiles, errors: { example_clears: e } }));
+    expect(r?.progress.examplesDone).toEqual([]);
+  }
+  await expect(fetchAccount(fakeSb({ user, profiles, errors: { example_clears: { message: 'boom' } } }))).rejects.toThrow();
 });

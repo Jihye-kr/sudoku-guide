@@ -18,14 +18,16 @@ export async function fetchAccount(sb: SupabaseClient): Promise<{ profile: Profi
     sb.from('level_clears').select('level'),
     sb.from('example_clears').select('level'),
   ]);
-  if (pr.error || st.error || lv.error || ex.error) throw new Error('fetch_failed');
+  // 배포 중 DB에 example_clears(20261201000003)가 아직 없을 수 있다: 그때만 빈 목록으로 본다.
+  const exMissing = !!ex.error && (ex.error.code === '42P01' || ex.error.code === 'PGRST205' || /does not exist|could not find the table/i.test(ex.error.message ?? ''));
+  if (pr.error || st.error || lv.error || (ex.error && !exMissing)) throw new Error('fetch_failed');
   const row = pr.data?.[0];
   if (!row) throw new Error('no_profile');
   return {
     profile: { id: row.id, nickname: row.nickname, friendCode: row.friend_code, points: row.points, email: user.email ?? '' },
     progress: {
       learnCleared: (lv.data ?? []).map((r) => r.level as Level),
-      examplesDone: (ex.data ?? []).map((r) => r.level as Level),
+      examplesDone: (exMissing ? [] : ex.data ?? []).map((r) => r.level as Level),
       stageStars: Object.fromEntries((st.data ?? []).map((r) => [r.stage, r.stars])),
       noticesSeen: loadProgress().noticesSeen,
     },
