@@ -4,7 +4,7 @@ import { useState, type FormEvent, type ReactNode } from 'react';
 import { useAccount } from '@/components/account';
 import { useFriendList } from '@/components/friends';
 import { btn, Icon, LoginBanner, TabBar, TopBar, useToast } from '@/components/ui';
-import { FRIEND_ERROR_TEXT, removeFriend, requestFriend, respondFriend, type FriendRow, type Result } from '@/game/friends';
+import { cancelRequest, FRIEND_ERROR_TEXT, removeFriend, requestFriend, respondFriend, type FriendRow, type Result } from '@/game/friends';
 
 const small = 'inline-flex h-11 items-center justify-center rounded-md px-3 text-sm font-bold';
 
@@ -109,7 +109,7 @@ export default function FriendsPage() {
                   <Row key={r.id} r={r}>
                     <span className="text-caption text-muted">기다리는 중</span>
                     <button type="button" disabled={busy} className={`${small} text-plum-800 active:bg-sunken`}
-                      onClick={() => act(removeFriend(sb, r.id), () => '요청을 취소했어요')}>취소</button>
+                      onClick={() => act(cancelRequest(sb, r.id), () => '요청을 취소했어요')}>취소</button>
                   </Row>
                 ))}
               </Section>
@@ -120,7 +120,7 @@ export default function FriendsPage() {
                 {friends.length === 0 && <li className="py-3 text-sm text-muted">아직 친구가 없어요. 친구에게 내 코드를 알려 주세요.</li>}
                 {friends.map((r) => (
                   <Row key={r.id} r={r}>
-                    <span className="font-num text-sm text-muted">{r.points.toLocaleString('ko-KR')}점</span>
+                    <span className="font-num text-sm text-muted">{(r.points ?? 0).toLocaleString('ko-KR')}점</span>
                     {confirming === r.id ? (
                       <>
                         <button type="button" className={`${small} text-muted active:bg-sunken`} onClick={() => setConfirming(null)}>그대로</button>

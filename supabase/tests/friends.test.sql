@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(25);
+select plan(30);
 
 insert into auth.users (id, email, raw_user_meta_data) values
   ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'a@test.dev', '{"nickname":"에이"}'),
@@ -25,6 +25,7 @@ select throws_ok($$select request_friend(current_setting('t.b'))$$, 'P0001', 'al
 select throws_ok($$select request_friend(current_setting('t.a'))$$, 'P0001', 'self', '내 코드');
 select throws_ok($$select request_friend('ZZZZZZ')$$, 'P0001', 'not_found', '없는 코드');
 select is((select state from friend_list() where nickname = '비비'), 'outgoing', 'A가 보기에 B는 outgoing');
+select is((select points from friend_list() where nickname = '비비'), null, '친구가 되기 전엔 승점을 볼 수 없다');
 select throws_ok($$select * from friendships$$, '42501', null, 'friendships를 읽을 수 없다');
 select throws_ok(
   $$insert into friendships values ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'cccccccc-cccc-cccc-cccc-cccccccccccc', 'accepted', now())$$,
@@ -35,8 +36,10 @@ reset role;
 set local role authenticated;
 set local request.jwt.claims to '{"sub":"bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb","role":"authenticated"}';
 select is((select state from friend_list() where nickname = '에이'), 'incoming', 'B가 보기에 A는 incoming');
+select is((select points from friend_list() where nickname = '에이'), null, '받은 요청의 승점도 볼 수 없다');
 select is(request_friend(current_setting('t.a')), 'accepted', '서로 요청하면 바로 친구');
 select throws_ok($$select request_friend(current_setting('t.a'))$$, 'P0001', 'already_friends', '이미 친구');
+select throws_ok($$select cancel_request('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa')$$, 'P0001', 'not_found', '친구가 된 뒤엔 요청 취소로 끊을 수 없다');
 reset role;
 select is((select count(*)::int from friendships), 1, '두 사람 사이엔 한 줄');
 
@@ -59,6 +62,8 @@ set local request.jwt.claims to '{"sub":"cccccccc-cccc-cccc-cccc-cccccccccccc","
 select is(request_friend(current_setting('t.a')), 'sent', 'C가 A에게 요청');
 select is((select state from friend_list() where nickname = '에이'), 'outgoing', 'C가 보기에 A는 outgoing');
 select is((select count(*)::int from friend_list() where nickname = '비비'), 0, 'C에겐 B가 안 보인다');
+select lives_ok($$select cancel_request('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa')$$, 'C가 보낸 요청 취소');
+select is(request_friend(current_setting('t.a')), 'sent', '취소 뒤 다시 요청');
 reset role;
 set local role authenticated;
 set local request.jwt.claims to '{"sub":"aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa","role":"authenticated"}';

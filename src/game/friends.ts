@@ -1,7 +1,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 export type FriendState = 'me' | 'friend' | 'incoming' | 'outgoing';
-export type FriendRow = { id: string; nickname: string; points: number; state: FriendState };
+// points는 나와 친구만 보인다(요청 중인 상대는 null)
+export type FriendRow = { id: string; nickname: string; points: number | null; state: FriendState };
 export type FriendError = 'not_signed_in' | 'not_found' | 'self' | 'already_friends' | 'already_requested' | 'network';
 export type Result<T> = { ok: true; data: T } | { ok: false; error: FriendError };
 
@@ -29,10 +30,11 @@ async function call<T>(sb: SupabaseClient, fn: string, args?: object): Promise<R
 export const listFriends = (sb: SupabaseClient) => call<FriendRow[]>(sb, 'friend_list');
 export const requestFriend = (sb: SupabaseClient, code: string) => call<'sent' | 'accepted'>(sb, 'request_friend', { p_code: code });
 export const respondFriend = (sb: SupabaseClient, fromId: string, accept: boolean) => call<null>(sb, 'respond_friend', { p_from: fromId, p_accept: accept });
+export const cancelRequest = (sb: SupabaseClient, toId: string) => call<null>(sb, 'cancel_request', { p_to: toId });
 export const removeFriend = (sb: SupabaseClient, otherId: string) => call<null>(sb, 'remove_friend', { p_other: otherId });
 
 // 나와 친구만, 승점 내림차순. 동점은 같은 등수, 다음 등수는 건너뛴다(1, 1, 3).
-export function rankBoard(rows: FriendRow[]): (FriendRow & { rank: number })[] {
-  const list = rows.filter((r) => r.state === 'me' || r.state === 'friend').sort((a, b) => b.points - a.points);
+export function rankBoard(rows: FriendRow[]): (FriendRow & { points: number; rank: number })[] {
+  const list = rows.filter((r) => r.state === 'me' || r.state === 'friend').map((r) => ({ ...r, points: r.points ?? 0 })).sort((a, b) => b.points - a.points);
   return list.map((r) => ({ ...r, rank: list.findIndex((x) => x.points === r.points) + 1 }));
 }

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { listFriends, rankBoard, removeFriend, requestFriend, respondFriend, type FriendRow } from '@/game/friends';
+import { cancelRequest, listFriends, rankBoard, removeFriend, requestFriend, respondFriend, type FriendRow } from '@/game/friends';
 
 type Fake = { data?: unknown; error?: { message: string; code?: string }; throws?: boolean };
 const calls: [string, unknown][] = [];
@@ -17,11 +17,13 @@ test('rpc 이름과 인자', async () => {
   await requestFriend(fakeSb({ data: 'sent' }), 'abc123');
   await respondFriend(fakeSb({}), 'u2', true);
   await removeFriend(fakeSb({}), 'u3');
+  await cancelRequest(fakeSb({}), 'u4');
   await listFriends(fakeSb({ data: [] }));
   expect(calls).toEqual([
     ['request_friend', { p_code: 'abc123' }],
     ['respond_friend', { p_from: 'u2', p_accept: true }],
     ['remove_friend', { p_other: 'u3' }],
+    ['cancel_request', { p_to: 'u4' }],
     ['friend_list', undefined],
   ]);
 });
@@ -42,8 +44,8 @@ test('순위: 나와 친구만, 동점은 같은 등수', () => {
     { id: 'a', nickname: '에이', points: 10, state: 'me' },
     { id: 'b', nickname: '비비', points: 3, state: 'friend' },
     { id: 'c', nickname: '씨씨', points: 10, state: 'friend' },
-    { id: 'd', nickname: '디디', points: 99, state: 'incoming' },
-    { id: 'e', nickname: '이이', points: 50, state: 'outgoing' },
+    { id: 'd', nickname: '디디', points: null, state: 'incoming' },
+    { id: 'e', nickname: '이이', points: null, state: 'outgoing' },
   ]);
   expect(r.map((x) => [x.id, x.rank])).toEqual([['a', 1], ['c', 1], ['b', 3]]);
 });
