@@ -40,3 +40,15 @@ test('첫 클리어', () => {
 });
 test('저장된 진행도에 없는 필드가 있어도 EMPTY로 채운다', () =>
   expect(loadProgress({ getItem: () => '{"learnCleared":[1]}' })).toEqual({ ...EMPTY, learnCleared: [1] }));
+
+test('필드 타입이 틀린 저장값은 그 필드만 EMPTY로 (I1)', () => {
+  expect(loadProgress({ getItem: () => '{"stageStars":null,"learnCleared":"x","noticesSeen":5}' })).toEqual(EMPTY);
+  expect(loadProgress({ getItem: () => '{"stageStars":{"1":7,"2":2,"x":3},"learnCleared":[1,9,"2"]}' })).toEqual({ ...EMPTY, stageStars: { 2: 2 }, learnCleared: [1] });
+  expect(loadProgress({ getItem: () => '[1,2]' })).toEqual(EMPTY);
+});
+test('기본 저장소가 막히면 이번 접속 동안은 메모리에 남긴다 (M5)', () => {
+  // vitest(node)에는 localStorage가 없어 기본 저장소 접근이 throw한다.
+  const p = recordStage(EMPTY, 1, 3);
+  saveProgress(p);
+  expect(loadProgress()).toEqual(p);
+});

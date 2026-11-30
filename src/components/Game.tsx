@@ -2,6 +2,7 @@
 
 import { useEffect, useReducer, useRef, useState } from 'react';
 import { computeCandidates } from '@/engine/board';
+import { keyCommand } from '@/game/keys';
 import { canHint, initGame, isGiven, isWrong, reducer, stars, type Action, type GameState } from '@/game/state';
 import { Board, stepMarks } from './Board';
 import { HintPanel } from './HintPanel';
@@ -57,18 +58,20 @@ export function Game({ puzzle, solution, hintLimit, onDone, guide, onGuideDone }
   const keys = useRef<(e: KeyboardEvent) => void>(() => {});
   keys.current = (e) => {
     if (e.target instanceof HTMLElement && e.target.closest('input, textarea')) return;
-    const cur = s.selected ?? 0;
-    const move: Record<string, number> = { ArrowUp: -9, ArrowDown: 9, ArrowLeft: -1, ArrowRight: 1 };
-    if (/^[1-9]$/.test(e.key)) input(Number(e.key));
-    else if (e.key === 'Backspace' || e.key === 'Delete') act({ type: 'erase' });
-    else if (e.key in move) {
-      const next = cur + move[e.key];
-      const sameRow = Math.abs(move[e.key]) === 1 ? Math.floor(next / 9) === Math.floor(cur / 9) : true;
-      if (next >= 0 && next < 81 && sameRow) select(s.selected === null ? 0 : next);
-    } else if ((e.key === 'z' || e.key === 'Z') && (e.ctrlKey || e.metaKey)) act({ type: 'undo' });
-    else if (e.key === 'n' || e.key === 'N') act({ type: 'toggleMemo' });
-    else return;
+    const cmd = keyCommand(e);
+    if (!cmd) return;
     e.preventDefault();
+    if (cmd.type === 'digit') input(cmd.digit);
+    else if (cmd.type === 'erase') act({ type: 'erase' });
+    else if (cmd.type === 'undo') act({ type: 'undo' });
+    else if (cmd.type === 'memo') act({ type: 'toggleMemo' });
+    else {
+      const cur = s.selected;
+      if (cur === null) return select(0);
+      const next = cur + cmd.delta;
+      const sameRow = Math.abs(cmd.delta) === 1 ? Math.floor(next / 9) === Math.floor(cur / 9) : true;
+      if (next >= 0 && next < 81 && sameRow) select(next);
+    }
   };
   useEffect(() => {
     const h = (e: KeyboardEvent) => keys.current(e);

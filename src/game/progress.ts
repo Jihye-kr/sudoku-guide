@@ -1,5 +1,5 @@
 import type { Level } from '@/engine/types';
-import { stageLevel } from './bank';
+import { STAGE_COUNT, stageLevel } from './bank';
 
 export type Progress = { learnCleared: Level[]; stageStars: Record<number, 1 | 2 | 3>; noticesSeen: Level[] };
 export const EMPTY: Progress = { learnCleared: [], stageStars: {}, noticesSeen: [] };
@@ -8,10 +8,28 @@ const KEY = 'sudoku-guide:progress';
 // 사파리 비공개 창 등에서는 localStorage 접근 자체가 throw할 수 있다.
 const local = () => globalThis.localStorage;
 
+const isLevel = (x: unknown): x is Level => Number.isInteger(x) && (x as number) >= 1 && (x as number) <= 6;
+const levels = (x: unknown): Level[] => (Array.isArray(x) ? [...new Set(x.filter(isLevel))] : []);
+function stars(x: unknown): Progress['stageStars'] {
+  if (!x || typeof x !== 'object' || Array.isArray(x)) return {};
+  const out: Progress['stageStars'] = {};
+  for (const [k, v] of Object.entries(x)) {
+    const n = Number(k);
+    if (Number.isInteger(n) && n >= 1 && n <= STAGE_COUNT && (v === 1 || v === 2 || v === 3)) out[n] = v;
+  }
+  return out;
+}
+
+// 기본 저장소(localStorage)에 쓰지 못하면 이번 접속 동안은 여기에 남긴다.
+let memory: Progress | null = null;
+
 export function loadProgress(storage?: Pick<Storage, 'getItem'>): Progress {
+  if (!storage && memory) return memory;
   try {
     const saved = JSON.parse((storage ?? local()).getItem(KEY) ?? 'null');
-    return saved && typeof saved === 'object' ? { ...EMPTY, ...saved } : EMPTY;
+    if (!saved || typeof saved !== 'object' || Array.isArray(saved)) return EMPTY;
+    // 필드마다 타입을 확인한다. 깨진 필드는 비운다.
+    return { learnCleared: levels(saved.learnCleared), stageStars: stars(saved.stageStars), noticesSeen: levels(saved.noticesSeen) };
   } catch {
     return EMPTY;
   }
@@ -21,7 +39,8 @@ export function saveProgress(p: Progress, storage?: Pick<Storage, 'setItem'>): v
   try {
     (storage ?? local()).setItem(KEY, JSON.stringify(p));
   } catch {
-    // 저장 실패는 무시한다. 진행도를 잃을 뿐 게임은 계속된다.
+    // 저장 실패는 게임을 멈추지 않는다. 기본 저장소라면 메모리에라도 남긴다.
+    if (!storage) memory = p;
   }
 }
 
