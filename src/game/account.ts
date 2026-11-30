@@ -6,7 +6,7 @@ export type Profile = { id: string; nickname: string; friendCode: string; points
 export type SubmitError = 'not_signed_in' | 'locked' | 'wrong_board' | 'bad_input' | 'network';
 export type SubmitResult = { ok: true; pointsAdded: number; points: number } | { ok: false; error: SubmitError };
 
-// 로그인 안 했으면 null. RLS가 본인 행만 돌려준다. noticesSeen은 이 기기(localStorage)에서 가져온다.
+// 로그인 안 했으면 null. 조회 오류나 프로필 없음은 예외(비로그인으로 오해하지 않게). RLS가 본인 행만 돌려준다. noticesSeen은 이 기기(localStorage)에서 가져온다.
 export async function fetchAccount(sb: SupabaseClient): Promise<{ profile: Profile; progress: Progress } | null> {
   const { data: { user } } = await sb.auth.getUser();
   if (!user) return null;
@@ -15,8 +15,9 @@ export async function fetchAccount(sb: SupabaseClient): Promise<{ profile: Profi
     sb.from('stage_clears').select('stage, stars'),
     sb.from('level_clears').select('level'),
   ]);
+  if (pr.error || st.error || lv.error) throw new Error('fetch_failed');
   const row = pr.data?.[0];
-  if (!row) return null;
+  if (!row) throw new Error('no_profile');
   return {
     profile: { id: row.id, nickname: row.nickname, friendCode: row.friend_code, points: row.points, email: user.email ?? '' },
     progress: {

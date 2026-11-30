@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Level } from '@/engine/types';
 import { fetchAccount, submitLevel, submitStage, type Profile, type SubmitResult } from '@/game/account';
 import { EMPTY, loadProgress, markNotice as markNoticeIn, recordLevel as recordLevelIn, recordStage as recordStageIn, saveProgress, type Progress } from '@/game/progress';
@@ -23,10 +23,17 @@ export function AccountProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<{ ready: boolean; profile: Profile | null; progress: Progress }>({ ready: false, profile: null, progress: EMPTY });
   const sb = useMemo(() => createClient(), []);
 
+  const seq = useRef(0);
+
   const refresh = useCallback(async () => {
-    let acc = null;
-    try { acc = await fetchAccount(sb); } catch { /* 불러오지 못하면 비로그인처럼 */ }
-    setState({ ready: true, profile: acc?.profile ?? null, progress: acc?.progress ?? loadProgress() });
+    const id = ++seq.current; // 가장 나중에 시작한 불러오기만 상태를 바꾼다
+    try {
+      const acc = await fetchAccount(sb);
+      if (id === seq.current) setState({ ready: true, profile: acc?.profile ?? null, progress: acc?.progress ?? loadProgress() });
+    } catch {
+      // 조회 실패: 로그인 상태를 지키려고 이전 상태를 그대로 둔다(처음이면 비어 있는 채로 ready).
+      if (id === seq.current) setState((s) => ({ ...s, ready: true }));
+    }
   }, [sb]);
 
   useEffect(() => {

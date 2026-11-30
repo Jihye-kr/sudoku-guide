@@ -1,17 +1,20 @@
 import { expect, test } from 'vitest';
-import { fetchAccount, submitStage } from '@/game/account';
+import { fetchAccount, submitLevel, submitStage } from '@/game/account';
 
 type Fake = {
   user?: { id: string; email: string } | null;
   profiles?: object[]; stage_clears?: object[]; level_clears?: object[];
-  rpc?: object; rpcError?: { message: string }; rpcThrows?: boolean;
+  errors?: Partial<Record<'profiles' | 'stage_clears' | 'level_clears', { message: string }>>;
+  rpc?: unknown; rpcError?: { message: string }; rpcThrows?: boolean;
 };
 // from(t).select()와 rpc(name, args)만 흉내 낸 가짜. select 결과는 await할 수 있다.
+const calls: [string, unknown][] = [];
 const fakeSb = (f: Fake) =>
   ({
     auth: { getUser: async () => ({ data: { user: f.user ?? null } }) },
-    from: (t: 'profiles' | 'stage_clears' | 'level_clears') => ({ select: async () => ({ data: f[t] ?? [], error: null }) }),
-    rpc: async () => {
+    from: (t: 'profiles' | 'stage_clears' | 'level_clears') => ({ select: async () => (f.errors?.[t] ? { data: null, error: f.errors[t] } : { data: f[t] ?? [], error: null }) }),
+    rpc: async (name: string, args: unknown) => {
+      calls.push([name, args]);
       if (f.rpcThrows) throw new Error('offline');
       return f.rpcError ? { data: null, error: f.rpcError } : { data: f.rpc, error: null };
     },
@@ -29,4 +32,25 @@ test('DB 오류 메시지를 코드로', async () => {
   expect(await submitStage(fakeSb({ rpcError: { message: 'boom' } }), 1, '1'.repeat(81), 3)).toEqual({ ok: false, error: 'network' });
   expect(await submitStage(fakeSb({ rpcThrows: true }), 1, '1'.repeat(81), 3)).toEqual({ ok: false, error: 'network' });
   expect(await submitStage(fakeSb({ rpc: { stars: 3, points_added: 3, points: 16 } }), 1, '1'.repeat(81), 3)).toEqual({ ok: true, pointsAdded: 3, points: 16 });
+});
+
+test('rpc 이름과 인자', async () => {
+  calls.length = 0;
+  const sb = fakeSb({ rpc: { stars: 3, points_added: 3, points: 16 } });
+  await submitStage(sb, 2, 'b', 3);
+  expect(calls.at(-1)).toEqual(['submit_stage', { p_stage: 2, p_board: 'b', p_stars: 3 }]);
+  expect(await submitLevel(fakeSb({ rpc: { points_added: 10, points: 13 } }), 1, ['a'], ['b'])).toEqual({ ok: true, pointsAdded: 10, points: 13 });
+  await submitLevel(sb, 1, ['a'], ['b']);
+  expect(calls.at(-1)).toEqual(['submit_level', { p_level: 1, p_puzzle_ids: ['a'], p_boards: ['b'] }]);
+});
+test('조회 오류는 null이 아니라 예외', async () => {
+  const user = { id: 'u', email: 'a@b.c' };
+  const profiles = [{ id: 'u', nickname: 'x', friend_code: 'K', points: 0 }];
+  await expect(fetchAccount(fakeSb({ user, profiles, errors: { stage_clears: { message: 'x' } } }))).rejects.toThrow();
+  await expect(fetchAccount(fakeSb({ user, profiles, errors: { level_clears: { message: 'x' } } }))).rejects.toThrow();
+  await expect(fetchAccount(fakeSb({ user, profiles, errors: { profiles: { message: 'x' } } }))).rejects.toThrow();
+  await expect(fetchAccount(fakeSb({ user, profiles: [] }))).rejects.toThrow();
+});
+test('data가 객체가 아니면 network', async () => {
+  expect(await submitStage(fakeSb({ rpc: null }), 1, 'b', 1)).toEqual({ ok: false, error: 'network' });
 });
