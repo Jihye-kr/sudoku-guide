@@ -1,11 +1,11 @@
 import { expect, test } from 'vitest';
-import { classifyAfterFetchError, fetchAccount, submitLevel, submitStage } from '@/game/account';
+import { classifyAfterFetchError, fetchAccount, submitExample, submitLevel, submitStage } from '@/game/account';
 
 type Fake = {
   userError?: { name: string; message: string };
   user?: { id: string; email: string } | null;
-  profiles?: object[]; stage_clears?: object[]; level_clears?: object[];
-  errors?: Partial<Record<'profiles' | 'stage_clears' | 'level_clears', { message: string }>>;
+  profiles?: object[]; stage_clears?: object[]; level_clears?: object[]; example_clears?: object[];
+  errors?: Partial<Record<'profiles' | 'stage_clears' | 'level_clears' | 'example_clears', { message: string }>>;
   rpc?: unknown; rpcError?: { message: string; code?: string }; rpcThrows?: boolean;
 };
 // from(t).select()와 rpc(name, args)만 흉내 낸 가짜. select 결과는 await할 수 있다.
@@ -13,7 +13,7 @@ const calls: [string, unknown][] = [];
 const fakeSb = (f: Fake) =>
   ({
     auth: { getUser: async () => ({ data: { user: f.user ?? null }, error: f.userError ?? null }) },
-    from: (t: 'profiles' | 'stage_clears' | 'level_clears') => ({ select: async () => (f.errors?.[t] ? { data: null, error: f.errors[t] } : { data: f[t] ?? [], error: null }) }),
+    from: (t: 'profiles' | 'stage_clears' | 'level_clears' | 'example_clears') => ({ select: async () => (f.errors?.[t] ? { data: null, error: f.errors[t] } : { data: f[t] ?? [], error: null }) }),
     rpc: async (name: string, args: unknown) => {
       calls.push([name, args]);
       if (f.rpcThrows) throw new Error('offline');
@@ -23,9 +23,9 @@ const fakeSb = (f: Fake) =>
 
 test('행을 Progress로 바꾼다', async () => {
   const sb = fakeSb({ user: { id: 'u', email: 'a@b.c' }, profiles: [{ id: 'u', nickname: '지혜', friend_code: 'K7Q2M9', points: 13 }],
-    stage_clears: [{ stage: 1, stars: 3 }, { stage: 2, stars: 1 }], level_clears: [{ level: 1 }] });
+    stage_clears: [{ stage: 1, stars: 3 }, { stage: 2, stars: 1 }], level_clears: [{ level: 1 }], example_clears: [{ level: 1 }, { level: 2 }] });
   expect(await fetchAccount(sb)).toEqual({ profile: { id: 'u', nickname: '지혜', friendCode: 'K7Q2M9', points: 13, email: 'a@b.c' },
-    progress: { learnCleared: [1], stageStars: { 1: 3, 2: 1 }, noticesSeen: [] } });
+    progress: { learnCleared: [1], examplesDone: [1, 2], stageStars: { 1: 3, 2: 1 }, noticesSeen: [] } });
 });
 test('로그인 안 했으면 null', async () => expect(await fetchAccount(fakeSb({ user: null }))).toBeNull());
 test('DB 오류 메시지를 코드로', async () => {
@@ -50,6 +50,7 @@ test('조회 오류는 null이 아니라 예외', async () => {
   await expect(fetchAccount(fakeSb({ user, profiles, errors: { stage_clears: { message: 'x' } } }))).rejects.toThrow();
   await expect(fetchAccount(fakeSb({ user, profiles, errors: { level_clears: { message: 'x' } } }))).rejects.toThrow();
   await expect(fetchAccount(fakeSb({ user, profiles, errors: { profiles: { message: 'x' } } }))).rejects.toThrow();
+  await expect(fetchAccount(fakeSb({ user, profiles, errors: { example_clears: { message: 'x' } } }))).rejects.toThrow();
   await expect(fetchAccount(fakeSb({ user, profiles: [] }))).rejects.toThrow();
 });
 test('data가 객체가 아니면 network', async () => {
@@ -69,4 +70,11 @@ test('불러오기 실패 뒤 세션 판정', () => {
 test('권한 없음/만료된 JWT는 not_signed_in', async () => {
   for (const code of ['42501', 'PGRST301'])
     expect(await submitStage(fakeSb({ rpcError: { message: 'x', code } }), 1, 'b', 1)).toEqual({ ok: false, error: 'not_signed_in' });
+});
+
+test('submitExample은 mark_example을 부른다', async () => {
+  calls.length = 0;
+  expect(await submitExample(fakeSb({ rpc: { points_added: 0, points: 13 } }), 2)).toEqual({ ok: true, pointsAdded: 0, points: 13 });
+  expect(calls.at(-1)).toEqual(['mark_example', { p_level: 2 }]);
+  expect(await submitExample(fakeSb({ rpcError: { message: 'locked' } }), 3)).toEqual({ ok: false, error: 'locked' });
 });

@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import {
-  EMPTY, currentStageFor, isFirstStageClear, isLevelOpen, isStageOpen, loadProgress, markNotice, noticeFor, recordLevel, recordStage, saveProgress, type Progress,
+  EMPTY, currentStageFor, isFirstStageClear, isLevelOpen, isStageOpen, loadProgress, markNotice, noticeFor, recordExample, recordLevel, recordStage, saveProgress, type Progress,
 } from '@/game/progress';
 
 const mem = () => {
@@ -72,4 +72,21 @@ test('currentStageFor: 비로그인은 LV.10까지만 가리킨다', () => {
   expect(currentStageFor(ten, false)).toBeNull();
   expect(currentStageFor(ten, true)).toBe(11);
   expect(currentStageFor(EMPTY, false)).toBe(1);
+});
+
+test('같이 풀기로 다음 레벨만 열린다', () => {
+  const p = recordExample(EMPTY, 1);
+  expect(isLevelOpen(p, 2)).toBe(true);
+  expect(isLevelOpen(p, 3)).toBe(false);
+  expect(p.learnCleared).toEqual([]);
+  expect(recordExample(p, 1).examplesDone).toEqual([1]);
+  expect(noticeFor(EMPTY, 5)).toBeNull(); // 레벨 1은 늘 열림 → LV.1–10 안내 없음
+  expect(noticeFor(EMPTY, 26)).toBe(3); // 레벨 3 잠김 → 안내
+  expect(noticeFor(recordExample(EMPTY, 2), 26)).toBeNull(); // 레벨 2 같이 풀기 → 레벨 3 열림
+  expect(noticeFor(recordExample(EMPTY, 1), 26)).toBe(3); // 레벨 2만 열림 → LV.26(레벨 3)은 안내
+});
+test('저장값에 examplesDone이 없거나 깨져도 빈 배열', () => {
+  expect(loadProgress({ getItem: () => '{"examplesDone":"x"}' }).examplesDone).toEqual([]);
+  expect(loadProgress({ getItem: () => '{}' }).examplesDone).toEqual([]);
+  expect(loadProgress({ getItem: () => '{"examplesDone":[2,9,"1"]}' }).examplesDone).toEqual([2]);
 });

@@ -66,6 +66,8 @@ export default function LessonPage() {
   const [set, setSet] = useState<Puzzle[]>([]);
   const [done, setDone] = useState(0);
   const { save, run, retry, reset } = useSave();
+  const ex = useSave(); // 같이 풀기 완료 저장(연습 통과 저장과 따로)
+  const exReset = ex.reset;
   const [modal, setModal] = useState<'example' | 'next' | 'cleared' | null>(null);
   const modalRef = useRef(modal);
   modalRef.current = modal;
@@ -73,7 +75,7 @@ export default function LessonPage() {
   useEffect(() => {
     if (!account.ready) return;
     // 통과/다음 화면이 떠 있는 동안 로그인 상태가 바뀌어도 초기화하지 않는다
-    if (modalRef.current === 'cleared' || modalRef.current === 'next') return;
+    if (modalRef.current) return;
     const p = accountRef.current.progress;
     if (!valid || !isLevelOpen(p, L)) return router.replace('/learn');
     // 연습 문제 순서는 클라이언트에서만 섞는다(서버 렌더와 어긋나지 않게).
@@ -86,8 +88,9 @@ export default function LessonPage() {
     solvedRef.current = [];
     setModal(null);
     reset();
+    exReset();
     setReady(true);
-  }, [L, valid, router, account.ready, reset]);
+  }, [L, valid, router, account.ready, reset, exReset]);
 
   const example = useMemo(() => {
     if (!valid) return null;
@@ -120,7 +123,7 @@ export default function LessonPage() {
       <main className="flex flex-1 flex-col gap-3 px-4 pb-6">
         <nav aria-label="레벨 단계" className="flex rounded-md bg-sunken p-1">
           {tabs.map((t, i) => {
-            const can = cleared || i <= reachedPhase;
+            const can = cleared || account.progress.examplesDone.includes(L) || i <= reachedPhase;
             return (
               <button key={i} type="button" disabled={!can} onClick={() => go(i as Phase)} aria-current={phase === i ? 'step' : undefined}
                 className={`min-h-11 flex-1 rounded-sm text-caption ${phase === i ? 'bg-surface font-bold text-plum-800 shadow-card' : 'text-plum-800 disabled:opacity-40'}`}>
@@ -147,7 +150,12 @@ export default function LessonPage() {
             hintLimit={null}
             guide={example.steps[step]}
             guideTitle={`${step + 1} / ${example.steps.length} · 노란 칸에 알맞은 숫자를 넣어 보세요`}
-            onGuideDone={() => (step + 1 < example.steps.length ? setStep(step + 1) : setModal('example'))}
+            onGuideDone={() => {
+              if (step + 1 < example.steps.length) return setStep(step + 1);
+              // 같이 풀기를 마치면 다음 레벨이 열린다(서버는 여러 번 불러도 같다)
+              setModal('example');
+              ex.run(() => accountRef.current.markExample(L));
+            }}
           />
         )}
 
@@ -180,7 +188,9 @@ export default function LessonPage() {
         <Modal label="같이 풀기 완료">
           <span className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-accent text-plum-800"><Icon name="check" size={28} /></span>
           <h2 className="font-display text-display text-brand-strong">잘했어요!</h2>
+          {L < 6 && ex.save.status === 'ok' && <p className="text-sm leading-relaxed"><b>레벨 {L + 1} &apos;{LESSONS[(L + 1) as Level].title}&apos;</b>{iGa(LESSONS[(L + 1) as Level].title)} 열렸어요.</p>}
           <p className="text-sm leading-relaxed">이제 직접 풀어볼까요? 연습 문제 {PRACTICE}개를 풀면 이 레벨을 통과해요. 막히면 힌트를 마음껏 써도 돼요.</p>
+          <SaveNote save={ex.save} retry={ex.retry} label="같이 풀기" />
           <button type="button" className={btn.primary} onClick={() => go(2)}>연습 시작 <Icon name="arrow" size={20} /></button>
         </Modal>
       )}
