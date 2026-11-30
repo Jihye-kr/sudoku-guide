@@ -3,7 +3,7 @@
 import { useEffect, useReducer, useRef, useState } from 'react';
 import { computeCandidates } from '@/engine/board';
 import { canHint, initGame, isGiven, isWrong, reducer, stars, type Action, type GameState } from '@/game/state';
-import { Board } from './Board';
+import { Board, stepMarks } from './Board';
 import { HintPanel } from './HintPanel';
 import { NumberPad } from './NumberPad';
 
@@ -22,15 +22,7 @@ function hintMarks(s: GameState) {
   const h = s.hint;
   if (!h || s.hintStage === 0) return {};
   if (h.kind === 'error') return { bad: h.cells };
-  if (h.kind !== 'steps') return {};
-  const first = h.steps[0];
-  const area = first.units.flatMap((u) => u.cells);
-  if (s.hintStage === 1) return { area };
-  if (s.hintStage === 2) return { area, focus: first.cells };
-  const struck = new Map<number, number>();
-  for (const st of h.steps) for (const e of st.eliminations ?? []) struck.set(e.cell, (struck.get(e.cell) ?? 0) | (1 << e.digit));
-  const placed = h.steps.at(-1)!.placement!;
-  return { area, focus: first.cells, target: [placed.cell], struck };
+  return h.kind === 'steps' ? stepMarks(h.steps, s.hintStage) : {};
 }
 
 export function Game({ puzzle, solution, hintLimit, onDone, guide, onGuideDone }: GameProps) {

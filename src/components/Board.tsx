@@ -1,5 +1,5 @@
 import { bits, colOf, PEERS, rowOf } from '@/engine/board';
-import type { Grid } from '@/engine/types';
+import type { Grid, Step } from '@/engine/types';
 
 export type BoardProps = {
   grid: Grid;
@@ -71,4 +71,16 @@ export function Board({ grid, given, wrong, marks, selected = null, area = [], f
       ))}
     </div>
   );
+}
+
+// 힌트 단계별 강조: 1 영역, 2 + 근거 칸, 3 + 확정 칸과 지울 후보
+export function stepMarks(steps: Step[], stage: 1 | 2 | 3): Partial<BoardProps> {
+  const first = steps[0];
+  const area = first.units.flatMap((u) => u.cells);
+  if (stage === 1) return { area };
+  if (stage === 2) return { area, focus: first.cells };
+  const struck = new Map<number, number>();
+  for (const st of steps) for (const e of st.eliminations ?? []) struck.set(e.cell, (struck.get(e.cell) ?? 0) | (1 << e.digit));
+  const placed = steps.at(-1)!.placement;
+  return { area, focus: first.cells, target: placed ? [placed.cell] : [], struck };
 }
