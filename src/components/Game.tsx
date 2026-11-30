@@ -1,13 +1,12 @@
 'use client';
 
 import { useEffect, useReducer, useRef, type ReactNode } from 'react';
-import { computeCandidates } from '@/engine/board';
 import { keyCommand } from '@/game/keys';
 import { canHint, initGame, isGiven, isWrong, reducer, stars, type Action, type GameState } from '@/game/state';
 import { Board, stepMarks } from './Board';
 import { NumberPad, ToolBar, type ToolId } from './NumberPad';
 import { Bubble, useToast } from './ui';
-import { hintText } from '@/engine/hint';
+import { rulesFor } from '@/game/rules';
 
 export type Guide = { cell: number; digit: number; text: string };
 type GameProps = {
@@ -36,6 +35,8 @@ const NUDGE = '여기가 아니에요 · 노란 칸을 눌러 주세요';
 
 export function Game({ puzzle, solution, hintLimit, onDone, guide, guideTitle, onGuideDone, tools = ALL_TOOLS, status, footnote }: GameProps) {
   const [s, dispatch] = useReducer(reducer, null, () => initGame(puzzle, solution, hintLimit));
+  const rules = rulesFor(puzzle);
+  const { size } = rules;
   const [toast, showToast] = useToast();
   const nudge = () => showToast(NUDGE);
 
@@ -77,8 +78,8 @@ export function Game({ puzzle, solution, hintLimit, onDone, guide, guideTitle, o
       const cur = s.selected;
       if (cur === null) return select(0);
       const next = cur + cmd.delta;
-      const sameRow = Math.abs(cmd.delta) === 1 ? Math.floor(next / 9) === Math.floor(cur / 9) : true;
-      if (next >= 0 && next < 81 && sameRow) select(next);
+      const sameRow = Math.abs(cmd.delta) === 1 ? Math.floor(next / size) === Math.floor(cur / size) : true;
+      if (next >= 0 && next < size * size && sameRow) select(next);
     }
   };
   useEffect(() => {
@@ -87,11 +88,11 @@ export function Game({ puzzle, solution, hintLimit, onDone, guide, guideTitle, o
     return () => window.removeEventListener('keydown', h);
   }, []);
 
-  const marks = s.autoCands ? computeCandidates(s.grid) : s.notes;
+  const marks = s.autoCands ? rules.candidates(s.grid) : s.notes;
   const hintsLeft = s.hintLimit === null ? null : s.hintLimit - s.hintsUsed;
-  const left = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((d) => 9 - s.grid.filter((v, i) => v === d && s.solution[i] === d).length);
+  const left = Array.from({ length: size + 1 }, (_, d) => size - s.grid.filter((v, i) => v === d && s.solution[i] === d).length);
   const hint = s.hint && s.hintStage > 0 ? s.hint : null;
-  const hintMsg = !hint ? null : hint.kind === 'unavailable' ? '지금은 힌트를 줄 수 없어요.' : hintText(hint, s.hintStage as 1 | 2 | 3);
+  const hintMsg = !hint ? null : hint.kind === 'unavailable' ? '지금은 힌트를 줄 수 없어요.' : rules.hintText(hint, s.hintStage as 1 | 2 | 3);
   const onTool = (t: ToolId) =>
     dispatch({ type: ({ hint: 'hint', auto: 'toggleAuto', memo: 'toggleMemo', erase: 'erase', undo: 'undo' } as const)[t] });
 
@@ -123,7 +124,7 @@ export function Game({ puzzle, solution, hintLimit, onDone, guide, guideTitle, o
           {footnote?.({ hintsLeft })}
         </>
       )}
-      <NumberPad left={left} onDigit={input} disabled={s.done} />
+      <NumberPad left={left} size={size} onDigit={input} disabled={s.done} />
     </div>
   );
 }

@@ -9,6 +9,7 @@ import { SaveNote, useSave } from '@/components/save';
 import { BackBar, Badge, btn, Chip, Icon, Modal, Stars } from '@/components/ui';
 import type { Level } from '@/engine/types';
 import { LEVEL_TITLES, STAGE_COUNT, stageLevel, stagePuzzle } from '@/game/bank';
+import { sizeOf } from '@/game/rules';
 import { GUEST_STAGE_LIMIT, isStageOpen, noticeFor } from '@/game/progress';
 
 type Result = { stars: 1 | 2 | 3; mistakes: number; hintsUsed: number; board: string };
@@ -63,6 +64,7 @@ export default function StagePage() {
   if (!ready) return null;
   const puzzle = stagePuzzle(n);
   const L = stageLevel(n);
+  const size = sizeOf(puzzle.puzzle);
 
   return (
     <>
@@ -77,7 +79,7 @@ export default function StagePage() {
           tools={['hint', 'memo', 'erase', 'undo']}
           status={({ mistakes, hintsUsed }) => (
             <div className="flex items-center justify-between gap-2">
-              <Chip>LV.{n} · {LEVEL_TITLES[L]}</Chip>
+              <Chip>LV.{n} · {LEVEL_TITLES[L]}{size !== 9 && ` · ${size}×${size}`}</Chip>
               {/* 틀리거나 힌트를 쓰면 잃은 별이 바로 흐려진다 */}
               <Stars n={mistakes ? 1 : hintsUsed ? 2 : 3} size={20} />
             </div>

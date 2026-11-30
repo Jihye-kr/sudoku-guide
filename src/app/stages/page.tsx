@@ -20,6 +20,7 @@ function Band({ L, p, signedIn, cur, open, onToggle }: { L: Level; p: Progress; 
     <>
       <span className="flex min-w-0 flex-wrap items-center gap-2">
         <b className="text-sm text-plum-800">LV.{ns[0]}–{ns.at(-1)} · {LEVEL_TITLES[L]}</b>
+        {L === 1 && <span className="text-caption text-muted">4×4 → 6×6 → 9×9</span>}
         {unlearned && <Badge tone="danger">안 배운 기법</Badge>}
       </span>
       <span className="flex shrink-0 items-center gap-1 text-caption text-muted">

@@ -1,10 +1,10 @@
 import { Icon, type IconName } from './ui';
 
-// 숫자 9칸. 아래 작은 숫자는 판에 더 넣을 수 있는 개수, 다 쓰면 체크.
-export function NumberPad({ left, onDigit, disabled }: { left: number[]; onDigit: (d: number) => void; disabled?: boolean }) {
+// 숫자 size칸(4·6·9). 아래 작은 숫자는 판에 더 넣을 수 있는 개수, 다 쓰면 체크.
+export function NumberPad({ left, size = 9, onDigit, disabled }: { left: number[]; size?: number; onDigit: (d: number) => void; disabled?: boolean }) {
   return (
-    <div className="grid grid-cols-9 gap-1">
-      {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((d) => {
+    <div style={{ gridTemplateColumns: `repeat(${size}, minmax(0, 1fr))` }} className="grid gap-1">
+      {Array.from({ length: size }, (_, i) => i + 1).map((d) => {
         const done = left[d] <= 0;
         return (
           <button
