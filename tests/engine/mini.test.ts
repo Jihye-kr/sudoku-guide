@@ -15,14 +15,32 @@ test('생성: 빈칸 수, 마지막 남은 칸만으로 풀림, 정답과 일치
     expect(a).toEqual(makeMiniPuzzle(size, blanks, mulberry32(7)));
   }
 });
-test('힌트 문구: 상자 이름', () => {
+test('힌트 문구: 상자 이름 (4×4)', () => {
   const geo = geometry(4);
   const sol = parseMini('1234341221434321', 4);
-  const g = [...sol]; g[0] = 0;  // 왼쪽 위 상자·1행·1열 모두 빈칸 하나
+  const g = [...sol];
+  for (const c of [2, 3, 6, 7, 8, 9, 12, 13, 15]) g[c] = 0; // 행·열은 모두 빈칸 2개 이상, 오른쪽 아래 상자만 빈칸 하나
   const r = miniHint(g, sol, geo);
-  expect(miniHintText(r, 3, geo)).toContain('1행 1열은 1');
-  const g6 = parseMini('123456456123231564564231312645645312', 6); g6[14] = 0;  // 3행 3열
-  expect(miniHintText(miniHint(g6, parseMini('123456456123231564564231312645645312', 6), geometry(6)), 1, geometry(6))).toMatch(/왼쪽 가운데 상자|3행|3열/);
+  expect(miniHintText(r, 1, geo)).toBe('오른쪽 아래 상자를 보세요.');
+  expect(miniHintText(r, 2, geo)).toBe("'마지막 남은 칸' 기법을 써보세요.");
+  expect(miniHintText(r, 3, geo)).toBe('오른쪽 아래 상자에 빈칸이 하나만 남았어요 → 4행 4열은 1');
+  const g1 = [...sol]; g1[0] = 0;
+  expect(miniHintText(miniHint(g1, sol, geo), 3, geo)).toBe('1행에 빈칸이 하나만 남았어요 → 1행 1열은 1');
+});
+test('힌트 문구: 상자 이름 (6×6)', () => {
+  const geo = geometry(6);
+  const sol = parseMini('123456456123231564564231312645645312', 6);
+  const g = [...sol];
+  for (const c of [2, 3, 8, 9, 14, 15]) g[c] = 0; // 행·열 빈칸 2개 이상, 상자 2(왼쪽 가운데)가 먼저 빈칸 하나
+  const r = miniHint(g, sol, geo);
+  expect(miniHintText(r, 1, geo)).toBe('왼쪽 가운데 상자를 보세요.');
+  expect(miniHintText(r, 2, geo)).toBe("'마지막 남은 칸' 기법을 써보세요.");
+  expect(miniHintText(r, 3, geo)).toBe('왼쪽 가운데 상자에 빈칸이 하나만 남았어요 → 3행 3열은 1');
+});
+test('길이가 틀리면 throw, 다 풀면 solved', () => {
+  expect(() => parseMini('123', 4)).toThrow();
+  const sol = parseMini('1234341221434321', 4);
+  expect(miniHint(sol, sol, geometry(4))).toEqual({ kind: 'solved' });
 });
 test('오답이 있으면 error', () => {
   const sol = parseMini('1234341221434321', 4); const g = [...sol]; g[0] = 2;
