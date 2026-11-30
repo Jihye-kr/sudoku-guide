@@ -170,3 +170,136 @@ grant execute on function public.online_friends() to authenticated;
 grant execute on function public.challenge(uuid, int) to authenticated;
 grant execute on function public.cancel_battle(uuid) to authenticated;
 grant execute on function public.respond_battle(uuid, boolean) to authenticated;
+
+-- ===== 진행 =====
+
+-- 한 번만 끝낸다(active일 때만). 승자 +30, 먼저 풀어서 진 사람 +5, 포기·끊김으로 진 사람 0.
+create function public.end_battle(p_id uuid, p_winner uuid, p_reason text) returns boolean
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare b battles;
+begin
+  update battles set status = 'finished', winner = p_winner, end_reason = p_reason, ended_at = now()
+  where id = p_id and status = 'active' returning * into b;
+  if not found then return false; end if;
+  update profiles set points = points + 30 where id = p_winner;
+  if p_reason = 'solved' then
+    update profiles set points = points + 5 where id = case when b.challenger = p_winner then b.opponent else b.challenger end;
+  end if;
+  return true;
+end $$;
+
+create function public.battle_state(p_id uuid) returns jsonb
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+  uid uuid := auth.uid();
+  b battles;
+  mine battle_boards;
+  theirs battle_boards;
+  opp uuid;
+begin
+  if uid is null then raise exception using errcode = 'P0001', message = 'not_signed_in'; end if;
+  b := settle_battle(p_id);
+  if b.id is null or uid not in (b.challenger, b.opponent) then raise exception using errcode = 'P0001', message = 'not_found'; end if;
+  opp := case when uid = b.challenger then b.opponent else b.challenger end;
+  select * into mine from battle_boards where battle_id = p_id and user_id = uid;
+  select * into theirs from battle_boards where battle_id = p_id and user_id = opp;
+  return jsonb_build_object(
+    'id', b.id, 'status', b.status, 'level', b.level, 'puzzle', b.puzzle, 'blanks', b.blanks,
+    'starts_at', b.starts_at, 'ended_at', b.ended_at, 'winner', b.winner, 'end_reason', b.end_reason, 'now', now(),
+    'me', jsonb_build_object('board', mine.board, 'lock_until', mine.lock_until,
+      'filled', case when uid = b.challenger then b.challenger_filled else b.opponent_filled end),
+    'opp', jsonb_build_object('id', opp, 'nickname', (select nickname from profiles where id = opp),
+      'filled', case when uid = b.challenger then b.opponent_filled else b.challenger_filled end,
+      'seen_at', theirs.seen_at));
+end $$;
+
+create function public.battle_ping(p_id uuid) returns void
+language plpgsql security definer set search_path = public, pg_temp as $$
+begin
+  if auth.uid() is null then raise exception using errcode = 'P0001', message = 'not_signed_in'; end if;
+  update battle_boards bb set seen_at = now()
+  from battles b where b.id = bb.battle_id and bb.battle_id = p_id and bb.user_id = auth.uid() and b.status in ('invited', 'active');
+end $$;
+
+create function public.play(p_id uuid, p_cell int, p_digit int) returns jsonb
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+  uid uuid := auth.uid();
+  b battles;
+  mine battle_boards;
+  sol text;
+  n smallint;
+  done boolean;
+begin
+  if uid is null then raise exception using errcode = 'P0001', message = 'not_signed_in'; end if;
+  b := settle_battle(p_id);
+  if b.id is null or uid not in (b.challenger, b.opponent) then raise exception using errcode = 'P0001', message = 'not_found'; end if;
+  if b.status <> 'active' then return jsonb_build_object('result', 'over'); end if;
+  if now() < b.starts_at then return jsonb_build_object('result', 'not_started'); end if;
+  select * into mine from battle_boards where battle_id = p_id and user_id = uid for update;
+  update battle_boards set seen_at = now() where battle_id = p_id and user_id = uid;
+  if mine.lock_until > now() then return jsonb_build_object('result', 'locked', 'lock_until', mine.lock_until); end if;
+  if p_cell is null or p_cell not between 0 and 80 or p_digit is null or p_digit not between 1 and 9
+     or substr(mine.board, p_cell + 1, 1) <> '0' then
+    raise exception using errcode = 'P0001', message = 'bad_input';
+  end if;
+
+  select solution into sol from battle_puzzles where id = b.puzzle_id;
+  if substr(sol, p_cell + 1, 1)::int <> p_digit then
+    update battle_boards set lock_until = now() + interval '10 seconds' where battle_id = p_id and user_id = uid;
+    return jsonb_build_object('result', 'wrong', 'lock_until', now() + interval '10 seconds');
+  end if;
+
+  update battle_boards set board = overlay(board placing p_digit::text from p_cell + 1 for 1)
+  where battle_id = p_id and user_id = uid returning board = sol into done;
+  if uid = b.challenger then
+    update battles set challenger_filled = challenger_filled + 1 where id = p_id returning challenger_filled into n;
+  else
+    update battles set opponent_filled = opponent_filled + 1 where id = p_id returning opponent_filled into n;
+  end if;
+  if done then perform end_battle(p_id, uid, 'solved'); end if;
+  select * into b from battles where id = p_id;
+  return jsonb_build_object('result', 'correct', 'filled', n, 'status', b.status, 'winner', b.winner);
+end $$;
+
+create function public.forfeit(p_id uuid) returns jsonb
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare uid uuid := auth.uid(); b battles;
+begin
+  if uid is null then raise exception using errcode = 'P0001', message = 'not_signed_in'; end if;
+  b := settle_battle(p_id);
+  if b.id is null or uid not in (b.challenger, b.opponent) then raise exception using errcode = 'P0001', message = 'not_found'; end if;
+  if end_battle(p_id, case when uid = b.challenger then b.opponent else b.challenger end, 'forfeit') then
+    return jsonb_build_object('result', 'forfeit');
+  end if;
+  return jsonb_build_object('result', 'over');
+end $$;
+
+create function public.claim_disconnect(p_id uuid) returns jsonb
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare uid uuid := auth.uid(); b battles; mine timestamptz; theirs timestamptz;
+begin
+  if uid is null then raise exception using errcode = 'P0001', message = 'not_signed_in'; end if;
+  b := settle_battle(p_id);
+  if b.id is null or uid not in (b.challenger, b.opponent) then raise exception using errcode = 'P0001', message = 'not_found'; end if;
+  if b.status <> 'active' then return jsonb_build_object('result', 'over'); end if;
+  select seen_at into mine from battle_boards where battle_id = p_id and user_id = uid;
+  select seen_at into theirs from battle_boards where battle_id = p_id and user_id <> uid;
+  if mine is null or mine < now() - interval '60 seconds' or theirs is null or theirs >= now() - interval '60 seconds' then
+    raise exception using errcode = 'P0001', message = 'not_yet';
+  end if;
+  perform end_battle(p_id, uid, 'disconnect');
+  return jsonb_build_object('result', 'won');
+end $$;
+
+revoke all on function public.end_battle(uuid, uuid, text) from public, anon, authenticated;
+revoke all on function public.battle_state(uuid) from public, anon, authenticated;
+revoke all on function public.battle_ping(uuid) from public, anon, authenticated;
+revoke all on function public.play(uuid, int, int) from public, anon, authenticated;
+revoke all on function public.forfeit(uuid) from public, anon, authenticated;
+revoke all on function public.claim_disconnect(uuid) from public, anon, authenticated;
+grant execute on function public.battle_state(uuid) to authenticated;
+grant execute on function public.battle_ping(uuid) to authenticated;
+grant execute on function public.play(uuid, int, int) to authenticated;
+grant execute on function public.forfeit(uuid) to authenticated;
+grant execute on function public.claim_disconnect(uuid) to authenticated;

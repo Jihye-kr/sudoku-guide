@@ -10,7 +10,7 @@
     "test": "vitest run",
     "bank": "tsx scripts/build-bank.ts",
     "db:start": "supabase start",
-    "db:test": "supabase test db && bash scripts/test-friend-race.sh",
+    "db:test": "supabase test db && bash scripts/test-friend-race.sh && bash scripts/test-battle-race.sh",
     "db:puzzles": "tsx scripts/build-puzzle-sql.ts",
     "db:battle": "tsx scripts/build-battle-sql.ts"
   },

@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(25);
+select plan(48);
 
 insert into auth.users (id, email, raw_user_meta_data) values
   ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'a@test.dev', '{"nickname":"에이"}'),
@@ -95,6 +95,125 @@ select throws_ok(
   $$insert into battles (challenger, opponent, level, puzzle_id, puzzle, blanks, status) values ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 1, 'B1-1', repeat('0', 81), 81, 'active')$$,
   '42501', null, '대결 표에 직접 넣을 수 없다');
 reset role;
+
+-- ===== 진행 =====
+create function pg_temp.blank(n int) returns int language sql as $$
+  select (array_agg(i - 1 order by i))[n] from generate_series(1, 81) i
+  where substr(current_setting('t.pz'), i, 1) = '0' $$;
+create function pg_temp.digit(c int) returns int language sql as $$ select substr(current_setting('t.sol'), c + 1, 1)::int $$;
+-- A·B 사이 진행 중인 대결을 바로 만든다(시작 5초 지남, 둘 다 방금 신호)
+create function pg_temp.newb() returns uuid language plpgsql as $$
+declare i uuid; pz battle_puzzles;
+begin
+  select * into pz from battle_puzzles where id = 'B1-1';
+  insert into battles (challenger, opponent, level, puzzle_id, puzzle, blanks, status, accepted_at, starts_at)
+  values ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 1, pz.id, pz.puzzle, 10, 'active', now(), now() - interval '5 seconds')
+  returning id into i;
+  insert into battle_boards (battle_id, user_id, board, seen_at) values
+    (i, 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', pz.puzzle, now()), (i, 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', pz.puzzle, now());
+  return i;
+end $$;
+select set_config('t.sol', (select p.solution from battles b join battle_puzzles p on p.id = b.puzzle_id where b.id = current_setting('t.b4')::uuid), true);
+select set_config('t.pz', (select puzzle from battles where id = current_setting('t.b4')::uuid), true);
+select set_config('t.c0', pg_temp.blank(1)::text, true);
+select set_config('t.d0', pg_temp.digit(pg_temp.blank(1))::text, true);
+select set_config('t.w0', (pg_temp.digit(pg_temp.blank(1)) % 9 + 1)::text, true);
+
+set local role authenticated;
+set local request.jwt.claims to '{"sub":"aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa","role":"authenticated"}';
+select is(play(current_setting('t.b4')::uuid, current_setting('t.c0')::int, current_setting('t.d0')::int)->>'result', 'not_started', '시작 전엔 둘 수 없다');
+reset role;
+update battles set starts_at = now() - interval '5 seconds' where id = current_setting('t.b4')::uuid;
+set local role authenticated;
+set local request.jwt.claims to '{"sub":"aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa","role":"authenticated"}';
+select is(play(current_setting('t.b4')::uuid, current_setting('t.c0')::int, current_setting('t.w0')::int)->>'result', 'wrong', '틀린 숫자');
+reset role;
+select is((select lock_until from battle_boards where battle_id = current_setting('t.b4')::uuid and user_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'),
+  now() + interval '10 seconds', '틀리면 10초 잠금');
+set local role authenticated;
+set local request.jwt.claims to '{"sub":"aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa","role":"authenticated"}';
+select is(play(current_setting('t.b4')::uuid, current_setting('t.c0')::int, current_setting('t.d0')::int)->>'result', 'locked', '잠긴 동안은 맞는 숫자도 거부');
+reset role;
+update battle_boards set lock_until = now() - interval '1 second' where battle_id = current_setting('t.b4')::uuid;
+set local role authenticated;
+set local request.jwt.claims to '{"sub":"aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa","role":"authenticated"}';
+select is(play(current_setting('t.b4')::uuid, current_setting('t.c0')::int, current_setting('t.d0')::int) - 'status' - 'winner',
+  '{"result":"correct","filled":1}'::jsonb, '맞는 숫자');
+select is((select challenger_filled::int from battles where id = current_setting('t.b4')::uuid), 1, '진행률이 공개 행에 반영');
+select throws_ok(format('select play(%L, %s, %s)', current_setting('t.b4'), current_setting('t.c0'), current_setting('t.d0')), 'P0001', 'bad_input', '채운 칸에 다시');
+select throws_ok(format('select play(%L, %s, 0)', current_setting('t.b4'), pg_temp.blank(2)), 'P0001', 'bad_input', '숫자 0');
+reset role;
+
+set local role authenticated;
+set local request.jwt.claims to '{"sub":"bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb","role":"authenticated"}';
+select is((select (s->'me'->>'board', (s->'opp'->>'filled')::int)::text from battle_state(current_setting('t.b4')::uuid) s),
+  (current_setting('t.pz'), 1)::text, 'B의 판은 그대로, 상대 진행 1');
+select ok((select not (s::text like '%' || current_setting('t.sol') || '%') and not s ? 'solution' from battle_state(current_setting('t.b4')::uuid) s), '응답에 정답 없음');
+reset role;
+
+set local role authenticated;
+set local request.jwt.claims to '{"sub":"aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa","role":"authenticated"}';
+do $$ begin
+  for n in 2 .. (select blanks from battles where id = current_setting('t.b4')::uuid) loop
+    perform play(current_setting('t.b4')::uuid, pg_temp.blank(n), pg_temp.digit(pg_temp.blank(n)));
+  end loop;
+end $$;
+select is((select (status, winner, end_reason)::text from battles where id = current_setting('t.b4')::uuid),
+  ('finished', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'solved')::text, '다 채우면 A 승리');
+reset role;
+select is((select array_agg(points order by nickname) from profiles where nickname in ('에이', '비비')), array[5, 30], '승 +30, 패 +5');
+
+set local role authenticated;
+set local request.jwt.claims to '{"sub":"bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb","role":"authenticated"}';
+select is(play(current_setting('t.b4')::uuid, current_setting('t.c0')::int, current_setting('t.d0')::int)->>'result', 'over', '끝난 뒤엔 둘 수 없다');
+select is(forfeit(current_setting('t.b4')::uuid)->>'result', 'over', '끝난 뒤 포기는 아무 일 없음');
+reset role;
+select is((select array_agg(points order by nickname) from profiles where nickname in ('에이', '비비')), array[5, 30], '승점 그대로');
+
+-- 포기
+select set_config('t.b5', pg_temp.newb()::text, true);
+set local role authenticated;
+set local request.jwt.claims to '{"sub":"bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb","role":"authenticated"}';
+select is(forfeit(current_setting('t.b5')::uuid)->>'result', 'forfeit', 'B 포기');
+reset role;
+select is((select array_agg(points order by nickname) from profiles where nickname in ('에이', '비비')), array[5, 60], '포기: 상대 +30, 나 0');
+
+-- 끊김
+select set_config('t.b6', pg_temp.newb()::text, true);
+update battle_boards set seen_at = now() - interval '61 seconds' where battle_id = current_setting('t.b6')::uuid and user_id = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb';
+set local role authenticated;
+set local request.jwt.claims to '{"sub":"aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa","role":"authenticated"}';
+select is(claim_disconnect(current_setting('t.b6')::uuid)->>'result', 'won', '상대가 60초 끊기면 승리');
+reset role;
+select set_config('t.b7', pg_temp.newb()::text, true);
+update battle_boards set seen_at = null where battle_id = current_setting('t.b7')::uuid and user_id = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb';
+set local role authenticated;
+set local request.jwt.claims to '{"sub":"aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa","role":"authenticated"}';
+select throws_ok(format('select claim_disconnect(%L)', current_setting('t.b7')), 'P0001', 'not_yet', '들어온 적 없는 상대는 끊김 승리 아님');
+reset role;
+update battles set status = 'void' where id = current_setting('t.b7')::uuid;
+
+-- 둘 다 끊김, 안 들어옴, 30분
+select set_config('t.b8', pg_temp.newb()::text, true);
+update battle_boards set seen_at = now() - interval '61 seconds' where battle_id = current_setting('t.b8')::uuid;
+set local role authenticated;
+set local request.jwt.claims to '{"sub":"aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa","role":"authenticated"}';
+select is((select s->>'status' || '/' || (s->>'end_reason') from battle_state(current_setting('t.b8')::uuid) s), 'void/both_left', '둘 다 끊기면 무효');
+reset role;
+select set_config('t.b9', pg_temp.newb()::text, true);
+update battles set starts_at = now() - interval '61 seconds' where id = current_setting('t.b9')::uuid;
+update battle_boards set seen_at = null where battle_id = current_setting('t.b9')::uuid and user_id = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb';
+set local role authenticated;
+set local request.jwt.claims to '{"sub":"aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa","role":"authenticated"}';
+select is((select s->>'status' || '/' || (s->>'end_reason') from battle_state(current_setting('t.b9')::uuid) s), 'void/no_show', '안 들어오면 무효');
+reset role;
+select set_config('t.b10', pg_temp.newb()::text, true);
+update battles set starts_at = now() - interval '31 minutes' where id = current_setting('t.b10')::uuid;
+set local role authenticated;
+set local request.jwt.claims to '{"sub":"aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa","role":"authenticated"}';
+select is((select s->>'status' || '/' || (s->>'end_reason') from battle_state(current_setting('t.b10')::uuid) s), 'void/timeout', '30분 지나면 무효');
+reset role;
+select is((select array_agg(points order by nickname) from profiles where nickname in ('에이', '비비')), array[5, 90], '무효는 승점 없음');
 
 select * from finish();
 rollback;
