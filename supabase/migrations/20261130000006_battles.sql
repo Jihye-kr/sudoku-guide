@@ -13,7 +13,7 @@ create table public.battles (
   opponent uuid not null references public.profiles on delete cascade,
   level smallint not null check (level between 1 and 6),
   puzzle_id text not null references public.battle_puzzles,
-  puzzle char(81), -- 주어진 숫자만. 수락하기 전엔 null(미리 보지 못하게)
+  puzzle char(81) not null,
   blanks smallint not null,
   status text not null default 'invited'
     check (status in ('invited', 'active', 'finished', 'void', 'declined', 'cancelled', 'expired')),
@@ -111,8 +111,6 @@ begin
                  and ((requester = uid and addressee = p_friend) or (requester = p_friend and addressee = uid))) then
     raise exception using errcode = 'P0001', message = 'not_friends';
   end if;
-  -- 두 사람에 대한 신청을 하나씩 처리한다(동시에 서로 신청해도 하나만 들어가게). id 순서로 잠가 교착을 피한다.
-  perform pg_advisory_xact_lock(hashtextextended(x::text, 0)) from unnest(array[uid, p_friend]) x order by x;
   -- 두 사람의 열린 대결을 먼저 시각으로 정리한 뒤 남아 있으면 busy
   for open_id in select id from battles where status in ('invited', 'active')
                  and (challenger in (uid, p_friend) or opponent in (uid, p_friend)) loop
@@ -124,8 +122,8 @@ begin
   end if;
 
   select * into pz from battle_puzzles where level = p_level order by random() limit 1;
-  insert into battles (challenger, opponent, level, puzzle_id, blanks)
-  values (uid, p_friend, p_level, pz.id, length(pz.puzzle) - length(replace(pz.puzzle, '0', '')))
+  insert into battles (challenger, opponent, level, puzzle_id, puzzle, blanks)
+  values (uid, p_friend, p_level, pz.id, pz.puzzle, length(pz.puzzle) - length(replace(pz.puzzle, '0', '')))
   returning id into new_id;
   insert into battle_boards (battle_id, user_id, board) values (new_id, uid, pz.puzzle), (new_id, p_friend, pz.puzzle);
   return new_id;
@@ -154,13 +152,7 @@ begin
   if b.status = 'expired' then return 'expired'; end if;
   if b.status <> 'invited' then raise exception using errcode = 'P0001', message = 'not_found'; end if;
   if p_accept then
-    -- 수락하는 사이 다른 대결이 시작됐으면(동시에 들어온 신청) 받지 않는다
-    if exists (select 1 from battles where status = 'active' and id <> p_id
-               and (challenger in (b.challenger, b.opponent) or opponent in (b.challenger, b.opponent))) then
-      raise exception using errcode = 'P0001', message = 'busy';
-    end if;
-    update battles set status = 'active', accepted_at = now(), starts_at = now() + interval '3 seconds',
-      puzzle = (select puzzle from battle_puzzles where id = b.puzzle_id) where id = p_id;
+    update battles set status = 'active', accepted_at = now(), starts_at = now() + interval '3 seconds' where id = p_id;
     return 'active';
   end if;
   update battles set status = 'declined', ended_at = now() where id = p_id;
@@ -225,10 +217,8 @@ create function public.battle_ping(p_id uuid) returns void
 language plpgsql security definer set search_path = public, pg_temp as $$
 begin
   if auth.uid() is null then raise exception using errcode = 'P0001', message = 'not_signed_in'; end if;
-  -- 먼저 시각으로 정리한다(둘 다 끊긴 대결에 돌아온 사람이 신호로 끊김 승리를 만들지 못하게)
-  if (settle_battle(p_id)).status in ('invited', 'active') then
-    update battle_boards set seen_at = now() where battle_id = p_id and user_id = auth.uid();
-  end if;
+  update battle_boards bb set seen_at = now()
+  from battles b where b.id = bb.battle_id and bb.battle_id = p_id and bb.user_id = auth.uid() and b.status in ('invited', 'active');
 end $$;
 
 create function public.play(p_id uuid, p_cell int, p_digit int) returns jsonb
