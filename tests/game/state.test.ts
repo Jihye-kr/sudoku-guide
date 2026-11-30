@@ -85,3 +85,10 @@ test('4×4 힌트 3단계와 자동 후보', () => {
   expect(s.hint?.kind).toBe('steps');
   expect(rulesFor(P4).candidates(s.grid).every((m) => (m & ~0b11110) === 0)).toBe(true);
 });
+test('판 크기를 넘는 숫자는 입력도 메모도 무시한다', () => {
+  const s0 = reducer(initGame(P4, S4, null), { type: 'select', cell: 0 });
+  const s1 = reducer(s0, { type: 'input', digit: 7 });
+  expect(s1).toBe(s0);
+  const m0 = reducer(s0, { type: 'toggleMemo' });
+  expect(reducer(m0, { type: 'input', digit: 7 })).toBe(m0);
+});

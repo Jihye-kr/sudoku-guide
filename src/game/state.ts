@@ -62,7 +62,7 @@ export function reducer(s: GameState, a: Action): GameState {
       return { ...s, autoCands: !s.autoCands };
     case 'input': {
       const c = s.selected;
-      if (c === null || s.done || isGiven(s, c)) return s;
+      if (c === null || s.done || isGiven(s, c) || a.digit < 1 || a.digit > s.size) return s;
       const notes = [...s.notes];
       if (s.memoMode) {
         if (s.grid[c]) return s;

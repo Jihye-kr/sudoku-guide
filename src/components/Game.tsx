@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useReducer, useRef, type ReactNode } from 'react';
-import { keyCommand } from '@/game/keys';
+import { keyCommand, moveCell } from '@/game/keys';
 import { canHint, initGame, isGiven, isWrong, reducer, stars, type Action, type GameState } from '@/game/state';
 import { Board, stepMarks } from './Board';
 import { NumberPad, ToolBar, type ToolId } from './NumberPad';
@@ -53,6 +53,7 @@ export function Game({ puzzle, solution, hintLimit, onDone, guide, guideTitle, o
     dispatch({ type: 'select', cell });
   };
   const input = (digit: number) => {
+    if (digit < 1 || digit > size) return;
     if (guide) {
       if (s.selected !== guide.cell) return nudge();
       if (digit !== guide.digit) return showToast('다시 세어 볼까요?');
@@ -76,10 +77,7 @@ export function Game({ puzzle, solution, hintLimit, onDone, guide, guideTitle, o
     else if (cmd.type === 'memo') act({ type: 'toggleMemo' });
     else {
       const cur = s.selected;
-      if (cur === null) return select(0);
-      const next = cur + cmd.delta;
-      const sameRow = Math.abs(cmd.delta) === 1 ? Math.floor(next / size) === Math.floor(cur / size) : true;
-      if (next >= 0 && next < size * size && sameRow) select(next);
+      select(cur === null ? 0 : moveCell(cur, cmd.dir, size));
     }
   };
   useEffect(() => {
