@@ -14,9 +14,11 @@ export default function Forgot() {
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true); setFail(null);
-    const r = await requestReset(email);
+    try {
+      const r = await requestReset(email);
+      if (r.ok) setDone(true); else setFail(r.error);
+    } catch { setFail('unknown'); }
     setBusy(false);
-    if (r.ok) setDone(true); else setFail(r.error);
   }
 
   return (

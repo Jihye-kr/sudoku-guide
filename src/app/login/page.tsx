@@ -7,7 +7,7 @@ import { signIn } from '@/app/auth/actions';
 import { useAccount } from '@/components/account';
 import { ResendButton } from '@/components/resend';
 import { BackBar, btn, Field } from '@/components/ui';
-import { AUTH_MESSAGES, type AuthErrorKey } from '@/lib/auth-rules';
+import { AUTH_MESSAGES, safeNext, type AuthErrorKey } from '@/lib/auth-rules';
 
 function LoginForm() {
   const q = useSearchParams();
@@ -22,10 +22,12 @@ function LoginForm() {
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setBusy(true); setFail(null);
-    const r = await signIn(new FormData(e.currentTarget));
-    if (!r.ok) { setBusy(false); setFail(r.error); return; }
-    await refresh();
-    router.replace(next && /^\/(?![/\\])/.test(next) ? next : '/');
+    try {
+      const r = await signIn(new FormData(e.currentTarget));
+      if (!r.ok) { setBusy(false); setFail(r.error); return; }
+      await refresh();
+      router.replace(safeNext(next));
+    } catch { setBusy(false); setFail('unknown'); }
   }
 
   return (

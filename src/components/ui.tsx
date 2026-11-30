@@ -238,7 +238,7 @@ export function Field({ label, id, msg, tone, ...input }: {
           </button>
         )}
       </div>
-      {msg && <p id={`${id}-msg`} className={`text-caption ${tone === 'err' ? 'text-danger' : tone === 'ok' ? 'text-success' : 'text-muted'}`}>{msg}</p>}
+      <p id={`${id}-msg`} aria-live="polite" className={`text-caption empty:hidden ${tone === 'err' ? 'text-danger' : tone === 'ok' ? 'text-success' : 'text-muted'}`}>{msg}</p>
     </div>
   );
 }

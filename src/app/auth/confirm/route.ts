@@ -1,5 +1,6 @@
 import type { EmailOtpType } from '@supabase/supabase-js';
 import { NextResponse, type NextRequest } from 'next/server';
+import { safeNext } from '@/lib/auth-rules';
 import { createClient } from '@/lib/supabase/server';
 
 export async function GET(req: NextRequest) {
@@ -20,7 +21,7 @@ export async function GET(req: NextRequest) {
       if (recovery) return go('/reset-password');
       // 열린 리다이렉트 방지: 같은 사이트 안 경로만 허용
       // 메일 링크(SiteURL 기반)에는 next가 없으므로 가입 확인은 로그인 화면의 "확인 완료"로 보낸다
-      return go(next && /^\/(?![/\\])/.test(next) ? next : type === 'email' || type === 'signup' ? '/login?confirmed=1' : '/');
+      return go(safeNext(next, type === 'email' || type === 'signup' ? '/login?confirmed=1' : '/'));
     }
   }
   return go(recovery ? '/reset-password?error=expired' : '/login?error=link_expired');

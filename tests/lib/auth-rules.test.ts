@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { authErrorKey, nicknameError, passwordError } from '@/lib/auth-rules';
+import { authErrorKey, nicknameError, passwordError, safeNext } from '@/lib/auth-rules';
 
 test('닉네임 규칙', () => {
   expect(nicknameError('지혜')).toBeNull(); expect(nicknameError('ab12')).toBeNull();
@@ -16,4 +16,10 @@ test('Supabase 오류 → 문구 키', () => {
   expect(authErrorKey({ message: 'Database error saving new user' })).toBe('nickname_taken');
   expect(authErrorKey({ code: 'otp_expired' })).toBe('link_expired');
   expect(authErrorKey({ message: '??' })).toBe('unknown');
+});
+test('safeNext: 같은 사이트 경로만', () => {
+  expect(safeNext('/me')).toBe('/me');
+  expect(safeNext('/login?confirmed=1')).toBe('/login?confirmed=1');
+  for (const bad of ['//evil.com', '/\\evil.com', '/\t/evil.com', '/\n/evil.com', 'https://evil.com', '%2F%2Fevil.com', null]) expect(safeNext(bad)).toBe('/');
+  expect(safeNext(null, '/x')).toBe('/x');
 });

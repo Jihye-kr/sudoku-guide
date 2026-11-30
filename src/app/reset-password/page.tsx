@@ -22,10 +22,12 @@ function ResetForm() {
     e.preventDefault();
     if (err) return;
     setBusy(true); setFail(null);
-    const r = await updatePassword(new FormData(e.currentTarget));
-    if (!r.ok) { setBusy(false); setFail(r.error); return; }
-    await refresh();
-    router.replace('/');
+    try {
+      const r = await updatePassword(new FormData(e.currentTarget));
+      if (!r.ok) { setBusy(false); setFail(r.error); return; }
+      await refresh();
+      router.replace('/');
+    } catch { setBusy(false); setFail('unknown'); }
   }
 
   if (expired) {

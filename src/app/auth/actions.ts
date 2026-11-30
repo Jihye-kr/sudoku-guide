@@ -55,11 +55,13 @@ export async function resendConfirm(email: string): Promise<Result> {
   return error ? fail(authErrorKey(error)) : OK;
 }
 
-// 가입 여부를 드러내지 않도록 속도 제한 외에는 항상 성공으로 돌려준다
+// 가입 여부를 드러내지 않도록 항상 성공으로 돌려준다
 export async function requestReset(email: string): Promise<Result> {
-  const sb = await createClient();
-  const { error } = await sb.auth.resetPasswordForEmail(email.trim(), { redirectTo: `${await origin()}/auth/confirm?type=recovery` });
-  if (error && authErrorKey(error) === 'rate_limited') return fail('rate_limited');
+  // 속도 제한 오류는 가입된 이메일에만 나오므로 알리지 않는다. 어떤 경우에도 같은 성공을 돌려준다.
+  try {
+    const sb = await createClient();
+    await sb.auth.resetPasswordForEmail(email.trim(), { redirectTo: `${await origin()}/auth/confirm?type=recovery` });
+  } catch { /* 무시 */ }
   return OK;
 }
 

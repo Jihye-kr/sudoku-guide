@@ -33,3 +33,12 @@ export const AUTH_MESSAGES: Record<AuthErrorKey, string> = {
   link_expired: '링크가 만료됐어요',
   unknown: '문제가 생겼어요. 잠시 후 다시 시도해 주세요',
 };
+
+// 이동 주소는 같은 사이트 안 경로만 허용한다(탭·줄바꿈은 URL 파서가 지워 //host로 바뀌므로 거른다)
+export function safeNext(next: string | null, fallback = '/'): string {
+  if (!next || !next.startsWith('/') || /[\s\x00-\x1f\\]/.test(next)) return fallback;
+  try {
+    const u = new URL(next, 'http://x.invalid');
+    return u.origin === 'http://x.invalid' ? u.pathname + u.search + u.hash : fallback;
+  } catch { return fallback; }
+}

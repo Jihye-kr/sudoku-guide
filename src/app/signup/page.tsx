@@ -46,10 +46,17 @@ export default function SignUp() {
     e.preventDefault();
     if (!ready) return;
     setBusy(true);
-    const r = await signUp(new FormData(e.currentTarget));
+    const form = e.currentTarget;
+    let r: Awaited<ReturnType<typeof signUp>>;
+    try { r = await signUp(new FormData(form)); } catch { r = { ok: false, error: 'unknown' }; }
     setBusy(false);
-    if (r.ok) setSent(true);
-    else { setFail(r.error); if (r.error === 'nickname_taken') setNick('taken'); }
+    if (r.ok) { setSent(true); return; }
+    setFail(r.error);
+    if (r.error === 'nickname_taken') setNick('taken');
+    // 스크린 리더가 오류를 읽도록 문제의 입력칸으로 포커스를 옮긴다
+    const target = r.error === 'email_taken' ? 'email' : r.error === 'nickname_taken' ? 'nickname' : r.error === 'weak_password' ? 'password' : null;
+    if (target) setTimeout(() => form.querySelector<HTMLInputElement>(`#${target}`)?.focus(), 0);
+    else setTimeout(() => form.querySelector<HTMLElement>('[role=alert]')?.focus(), 0);
   }
 
   if (sent) {
@@ -93,7 +100,7 @@ export default function SignUp() {
             msg={touched.password && pwErr ? pwErr : '8자 이상, 영문과 숫자를 섞어 주세요'}
             tone={touched.password && pwErr ? 'err' : undefined} />
           {fail && fail !== 'email_taken' && fail !== 'nickname_taken' && (
-            <p role="alert" className="rounded-lg bg-danger-soft px-4 py-3 text-sm text-danger">{AUTH_MESSAGES[fail]}</p>
+            <p role="alert" tabIndex={-1} className="rounded-lg bg-danger-soft px-4 py-3 text-sm text-danger">{AUTH_MESSAGES[fail]}</p>
           )}
           <button type="submit" className={btn.primary} disabled={!ready}>{busy ? '보내는 중…' : '가입하기'}</button>
         </form>

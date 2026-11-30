@@ -16,9 +16,11 @@ export function ResendButton({ email, startCooling = false }: { email: string; s
   }, [left]);
   async function send() {
     setLeft(60); setMsg('');
-    const r = await resendConfirm(email);
-    setMsg(r.ok ? '메일을 다시 보냈어요' : AUTH_MESSAGES[r.error]);
-    if (!r.ok) setLeft(0);
+    try {
+      const r = await resendConfirm(email);
+      setMsg(r.ok ? '메일을 다시 보냈어요' : AUTH_MESSAGES[r.error]);
+      if (!r.ok) setLeft(0);
+    } catch { setMsg(AUTH_MESSAGES.unknown); setLeft(0); }
   }
   return (
     <>
