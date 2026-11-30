@@ -1,6 +1,6 @@
 import type { EmailOtpType } from '@supabase/supabase-js';
 import { NextResponse, type NextRequest } from 'next/server';
-import { safeNext } from '@/lib/auth-rules';
+import { confirmRedirect } from '@/lib/auth-rules';
 import { createClient } from '@/lib/supabase/server';
 
 export async function GET(req: NextRequest) {
@@ -12,17 +12,16 @@ export async function GET(req: NextRequest) {
   const type = searchParams.get('type') as EmailOtpType | null;
   const next = searchParams.get('next');
   const go = (path: string) => NextResponse.redirect(new URL(path, origin));
-  const recovery = type === 'recovery';
+  const code = searchParams.get('code');
+  const errorCode = searchParams.get('error_code') ?? searchParams.get('error');
+  let outcome: 'ok' | 'failed' | 'none' = 'none';
 
-  if (tokenHash && type) {
+  if (!errorCode && (code || (tokenHash && type))) {
     const sb = await createClient();
-    const { error } = await sb.auth.verifyOtp({ type, token_hash: tokenHash });
-    if (!error) {
-      if (recovery) return go('/reset-password');
-      // 열린 리다이렉트 방지: 같은 사이트 안 경로만 허용
-      // 메일 링크(SiteURL 기반)에는 next가 없으므로 가입 확인은 로그인 화면의 "확인 완료"로 보낸다
-      return go(safeNext(next, type === 'email' || type === 'signup' ? '/login?confirmed=1' : '/'));
-    }
+    const { error } = code
+      ? await sb.auth.exchangeCodeForSession(code)
+      : await sb.auth.verifyOtp({ type: type!, token_hash: tokenHash! });
+    outcome = error ? 'failed' : 'ok';
   }
-  return go(recovery ? '/reset-password?error=expired' : '/login?error=link_expired');
+  return go(confirmRedirect({ tokenHash, type, code, errorCode, next }, outcome));
 }

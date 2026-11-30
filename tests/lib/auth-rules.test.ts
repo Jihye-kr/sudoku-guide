@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { authErrorKey, nicknameError, passwordError, safeNext } from '@/lib/auth-rules';
+import { authErrorKey, confirmRedirect, nicknameError, passwordError, safeNext } from '@/lib/auth-rules';
 
 test('닉네임 규칙', () => {
   expect(nicknameError('지혜')).toBeNull(); expect(nicknameError('ab12')).toBeNull();
@@ -26,4 +26,21 @@ test('safeNext: 같은 사이트 경로만', () => {
 test('safeNext: 점 경로로 //host가 되는 주소', () => {
   for (const bad of ['/.//evil.com', '/..//evil.com', '/a/..//evil.com']) expect(safeNext(bad)).toBe('/');
   expect(safeNext('/a/../me')).toBe('/me');
+});
+
+const P = { tokenHash: null, type: null, code: null, errorCode: null, next: null };
+test('confirmRedirect: 메일 링크 분기', () => {
+  const c = { ...P, code: 'abc' };
+  expect(confirmRedirect({ ...c, next: '/login?confirmed=1' }, 'ok')).toBe('/login?confirmed=1');
+  expect(confirmRedirect({ ...c, type: 'recovery' }, 'ok')).toBe('/reset-password');
+  expect(confirmRedirect(c, 'failed')).toBe('/login?confirmed=1');
+  expect(confirmRedirect({ ...c, type: 'recovery' }, 'failed')).toBe('/reset-password?error=expired');
+  expect(confirmRedirect({ ...P, errorCode: 'otp_expired' }, 'none')).toBe('/login?error=link_expired');
+  expect(confirmRedirect({ ...P, errorCode: 'otp_expired', type: 'recovery' }, 'none')).toBe('/reset-password?error=expired');
+  const t = { ...P, tokenHash: 'h', type: 'email' };
+  expect(confirmRedirect(t, 'ok')).toBe('/login?confirmed=1');
+  expect(confirmRedirect({ ...t, type: 'magiclink' }, 'ok')).toBe('/');
+  expect(confirmRedirect(t, 'failed')).toBe('/login?error=link_expired');
+  expect(confirmRedirect(P, 'none')).toBe('/login?error=link_expired');
+  expect(confirmRedirect({ ...c, next: '//evil.com' }, 'ok')).toBe('/login?confirmed=1');
 });

@@ -44,3 +44,21 @@ export function safeNext(next: string | null, fallback = '/'): string {
     return u.origin === 'http://x.invalid' && !out.startsWith('//') ? out : fallback;
   } catch { return fallback; }
 }
+
+// 메일 링크(token_hash 또는 Supabase 기본 메일의 code/error_code) 확인 결과 → 이동 주소
+export function confirmRedirect(
+  p: { tokenHash: string | null; type: string | null; code: string | null; errorCode: string | null; next: string | null },
+  outcome: 'ok' | 'failed' | 'none',
+): string {
+  const recovery = p.type === 'recovery';
+  const expired = recovery ? '/reset-password?error=expired' : '/login?error=link_expired';
+  if (p.errorCode) return expired;
+  if (outcome === 'ok') {
+    if (recovery) return '/reset-password';
+    // 메일 링크에는 next가 없을 수 있어 가입 확인(code, email, signup)은 로그인 화면의 "확인 완료"로 보낸다
+    return safeNext(p.next, !p.tokenHash || p.type === 'email' || p.type === 'signup' ? '/login?confirmed=1' : '/');
+  }
+  // code 교환 실패: Supabase가 이미 메일을 확인했으므로(다른 기기 등) 로그인으로 보낸다
+  if (outcome === 'failed' && p.code && !recovery) return '/login?confirmed=1';
+  return expired;
+}
