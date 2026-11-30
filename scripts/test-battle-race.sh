@@ -24,4 +24,14 @@ RB=$(q -c "$(as $B) select play('$ID', $CELL, $DIGIT)->>'result';" | tail -1)
 wait
 R=$(q -c "select status || '/' || (winner = '$A') || '/' || (select sum(points) from profiles where id in ('$A', '$B')) from battles where id = '$ID'")
 echo "B got: $RB / battle: $R"
-[ "$RB" = over ] && [ "$R" = "finished/true/35" ] && echo PASS || { echo FAIL; exit 1; }
+[ "$RB" = over ] && [ "$R" = "finished/true/35" ] || { echo FAIL; exit 1; }
+
+# 서로 동시에 신청하면 하나만 들어간다
+q -c "insert into friendships values ('$A', '$B', 'accepted', now())" >/dev/null
+q -c "begin; $(as $A) select challenge('$B', 1); select pg_sleep(1.5); commit;" >/dev/null &
+sleep 0.5
+RC=$( (q -c "$(as $B) select challenge('$A', 1);" 2>&1 || true) | grep -o busy || echo created)
+wait
+N=$(q -c "select count(*) from battles where status = 'invited' and '$A' in (challenger, opponent)")
+echo "B challenge: $RC / open invites: $N"
+[ "$RC" = busy ] && [ "$N" = 1 ] && echo PASS || { echo FAIL; exit 1; }

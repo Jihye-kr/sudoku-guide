@@ -9,7 +9,7 @@ export type BattleRow = {
   starts_at: string | null; winner: string | null; end_reason: EndReason | null; challenger_filled: number; opponent_filled: number; blanks: number;
 };
 export type BattleState = {
-  id: string; status: BattleStatus; level: number; puzzle: string; blanks: number;
+  id: string; status: BattleStatus; level: number; puzzle: string | null; blanks: number; // puzzle: 수락 전엔 null
   startsAt: string | null; endedAt: string | null; winner: string | null; endReason: EndReason | null; now: string;
   me: { board: string; lockUntil: string | null; filled: number };
   opp: { id: string; nickname: string; filled: number; seenAt: string | null };
@@ -50,7 +50,7 @@ export const forfeit = (sb: SupabaseClient, id: string) => rpc<{ result: 'forfei
 export const claimDisconnect = (sb: SupabaseClient, id: string) => rpc<{ result: 'won' | 'over' }>(sb, 'claim_disconnect', { p_id: id });
 
 type RawState = {
-  id: string; status: BattleStatus; level: number; puzzle: string; blanks: number; starts_at: string | null; ended_at: string | null;
+  id: string; status: BattleStatus; level: number; puzzle: string | null; blanks: number; starts_at: string | null; ended_at: string | null;
   winner: string | null; end_reason: EndReason | null; now: string;
   me: { board: string; lock_until: string | null; filled: number }; opp: { id: string; nickname: string; filled: number; seen_at: string | null };
 };

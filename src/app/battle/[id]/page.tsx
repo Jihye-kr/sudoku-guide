@@ -93,7 +93,7 @@ export default function BattlePage() {
     if (extra) g[extra.cell] = extra.digit;
     return g;
   }, [s, pending, flash]);
-  const given = useMemo(() => (s ? parse(s.puzzle).map((v) => v !== 0) : []), [s]);
+  const given = useMemo(() => (s?.puzzle ? parse(s.puzzle).map((v) => v !== 0) : []), [s]);
 
   async function input(digit: number) {
     if (selected === null || !s || grid[selected] !== 0) return;
@@ -150,6 +150,17 @@ export default function BattlePage() {
     );
   }
   if (!s) return null;
+  if (!s.puzzle) {
+    return (
+      <>
+        <BackBar href="/battle" title={`레벨 ${s.level} 대결`} />
+        <main className="flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center">
+          <p>{s.status === 'invited' ? `${s.opp.nickname} 님이 수락하기를 기다리는 중이에요` : '시작하지 않은 대결이에요'}</p>
+          <Link href="/battle" className={btn.primary}>로비로</Link>
+        </main>
+      </>
+    );
+  }
 
   const mine = s.me.filled / s.blanks;
   const theirs = s.opp.filled / s.blanks;
