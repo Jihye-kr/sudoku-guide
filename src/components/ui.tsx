@@ -4,6 +4,7 @@
 import Link from '@/components/link';
 import { useCallback, useEffect, useRef, useState, type InputHTMLAttributes, type ReactNode } from 'react';
 import { useAccount } from '@/components/account';
+import { useFriendList } from '@/components/friends';
 
 /* ---------- 아이콘 (와이어프레임 세트: 24 격자, 선 2px, 둥근 끝) ---------- */
 const ICONS = {
@@ -136,36 +137,38 @@ export function BackBar({ href, title, right }: { href: string; title?: ReactNod
   );
 }
 
-const TABS: { href: string; icon: IconName; label: string; off?: boolean }[] = [
+const TABS: { href: string; icon: IconName; label: string }[] = [
   { href: '/', icon: 'home', label: '홈' },
   { href: '/learn', icon: 'learn', label: '배우기' },
   { href: '/stages', icon: 'stage', label: '스테이지' },
-  { href: '/friends', icon: 'friends', label: '친구', off: true },
-  { href: '/ranking', icon: 'rank', label: '순위', off: true },
+  { href: '/friends', icon: 'friends', label: '친구' },
+  { href: '/ranking', icon: 'rank', label: '순위' },
 ];
 
-export function TabBar({ active }: { active: '/' | '/learn' | '/stages' }) {
+// incoming: 친구 화면처럼 목록을 이미 가진 화면이 넘기는 받은 요청 수(동작 뒤 바로 맞춰지게)
+export function TabBar({ active, incoming }: { active: '/' | '/learn' | '/stages' | '/friends' | '/ranking'; incoming?: number }) {
+  const fetched = useFriendList().rows?.filter((r) => r.state === 'incoming').length ?? 0;
+  const n = incoming ?? fetched;
   return (
     <nav aria-label="주 메뉴" className="fixed inset-x-0 bottom-0 z-10 border-t border-line bg-bg pb-[env(safe-area-inset-bottom)]">
       <ul className="mx-auto flex h-16 max-w-[480px]">
         {TABS.map((t) => {
-          const body = (
-            <>
-              <Icon name={t.icon} size={24} />
-              <span>{t.off ? '준비 중' : t.label}</span>
-            </>
-          );
-          const cls = 'flex h-full flex-col items-center justify-center gap-0.5 text-caption';
+          const badge = t.href === '/friends' && n > 0 ? n : 0;
           return (
             <li key={t.href} className="flex-1">
-              {t.off ? (
-                <span className={`${cls} text-muted opacity-40`} aria-disabled aria-label={`${t.label}, 준비 중`}>{body}</span>
-              ) : (
-                <Link href={t.href} aria-current={active === t.href ? 'page' : undefined}
-                  className={`${cls} transition-colors duration-[120ms] ${active === t.href ? 'font-bold text-brand-strong' : 'text-muted'}`}>
-                  {body}
-                </Link>
-              )}
+              <Link href={t.href} aria-current={active === t.href ? 'page' : undefined}
+                aria-label={badge ? `${t.label}, 받은 요청 ${badge}개` : undefined}
+                className={`flex h-full flex-col items-center justify-center gap-0.5 text-caption transition-colors duration-[120ms] ${active === t.href ? 'font-bold text-brand-strong' : 'text-muted'}`}>
+                <span className="relative">
+                  <Icon name={t.icon} size={24} />
+                  {badge > 0 && (
+                    <span aria-hidden className="absolute -top-1.5 -right-2.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-danger px-1 font-num text-[11px] font-bold text-white">
+                      {badge > 9 ? '9+' : badge}
+                    </span>
+                  )}
+                </span>
+                <span>{t.label}</span>
+              </Link>
             </li>
           );
         })}
@@ -173,6 +176,7 @@ export function TabBar({ active }: { active: '/' | '/learn' | '/stages' }) {
     </nav>
   );
 }
+
 
 // 닫힐 때 바로 빼지 않고 마지막 모습을 ms 동안 남겨 사라지는 애니메이션([data-closing], globals.css)을 튼다.
 // 사용: <Presence show={!!x}>{x && <Modal …/>}</Presence> — 닫힌 뒤엔 children 대신 마지막 children을 보여준다.
@@ -190,7 +194,6 @@ export function Presence({ show, children, ms = 140 }: { show: boolean; children
   if (!show && last === null) return null;
   return <div className="contents" data-closing={closing ? '' : undefined} inert={closing}>{show ? children : last}</div>;
 }
-
 
 /* ---------- 작은 부품 ---------- */
 export function Stars({ n, size = 16, className = '' }: { n: number; size?: number; className?: string }) {
