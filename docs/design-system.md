@@ -145,7 +145,7 @@
 | **Sheet** | 아래에서, 위쪽만 `radius-2xl`, 손잡이 38×4. 바깥을 누르거나 닫기 버튼으로 닫음 |
 | **Segment** | `sunken` 바탕 `radius-md` 패딩 4, 켜진 칸 `surface` + 700 |
 | **Stars** | 별 아이콘 3개. 채운 별 `brand`, 빈 별 `cream-200`. `aria-label="별 2개"` |
-| **RoadmapNode** | 58×58 `radius-lg`(19 → 16으로 통일). 통과 `brand` + 체크 배지 · 지금 70×70 `plum-800` + `accent` 링 · 잠김 `sunken` 점선 + 자물쇠 배지 |
+| **RoadmapNode** | 58×58 `radius-lg`(19 → 16으로 통일). 통과 `brand` + 체크 배지 · 지금 70×70 `plum-800` + `accent` 링 · 열림(같이 풀기로 열렸지만 지금 레벨 아님) `surface` 실선, 배지 없음, 숫자 `plum-800` · 잠김 `sunken` 점선 + 자물쇠 배지, 숫자 `pink-200`. 같이 풀기만 마친 레벨은 보조 글 "연습 남음"(체크 배지 없음) |
 
 ## 6. 아이콘
 

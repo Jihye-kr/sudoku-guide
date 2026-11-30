@@ -56,9 +56,9 @@ export default function LearnPage() {
             const practiceLeft = !done && p.examplesDone.includes(L); // 같이 풀기만 마침
             const right = x > 150;
             const size = isCur ? 70 : 58;
-            const node = `absolute grid place-items-center font-num font-black text-white transition-transform duration-[120ms] active:scale-[0.97] ${
-              isCur ? 'rounded-[20px] bg-plum-800 text-[32px] shadow-[0_6px_0_var(--color-plum-900),0_0_0_5px_var(--color-accent),0_0_0_12px_var(--color-glow)]'
-              : done ? 'rounded-lg bg-brand text-[26px] shadow-node'
+            const node = `absolute grid place-items-center font-num font-black transition-transform duration-[120ms] active:scale-[0.97] ${
+              isCur ? 'rounded-[20px] bg-plum-800 text-[32px] text-white shadow-[0_6px_0_var(--color-plum-900),0_0_0_5px_var(--color-accent),0_0_0_12px_var(--color-glow)]'
+              : done ? 'rounded-lg bg-brand text-[26px] text-white shadow-node'
               : open ? 'rounded-lg bg-surface text-[26px] text-plum-800 shadow-[0_5px_0_var(--color-cream-200)]'
               : 'rounded-lg bg-sunken text-[26px] text-pink-200 shadow-[0_5px_0_var(--color-cream-200)] outline-2 -outline-offset-2 outline-dashed outline-line'}`;
             const style = { left: x - size / 2, top: y - size / 2, width: size, height: size };
