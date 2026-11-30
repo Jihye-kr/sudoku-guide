@@ -74,3 +74,8 @@ export function currentStage(p: Progress): number | null {
   return null;
 }
 export const totalStars = (p: Progress) => Object.values(p.stageStars).reduce((a, b) => a + b, 0);
+// 비로그인은 LV.10을 넘는 스테이지를 가리키지 않는다(null이면 "다 했어요" 또는 로그인 안내).
+export const currentStageFor = (p: Progress, signedIn: boolean): number | null => {
+  const n = currentStage(p);
+  return n !== null && !signedIn && n > GUEST_STAGE_LIMIT ? null : n;
+};

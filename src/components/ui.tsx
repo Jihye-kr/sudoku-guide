@@ -3,6 +3,7 @@
 // sudoku vs 공통 UI. 규격은 docs/design-system.md §5.
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState, type InputHTMLAttributes, type ReactNode } from 'react';
+import { useAccount } from '@/components/account';
 
 /* ---------- 아이콘 (와이어프레임 세트: 24 격자, 선 2px, 둥근 끝) ---------- */
 const ICONS = {
@@ -71,12 +72,55 @@ export function Logo({ size = 'md' }: { size?: 'md' | 'lg' }) {
   );
 }
 
+// 오른쪽: 로그인하면 승점 알약 + 이니셜 아바타(→ /me), 아니면 "로그인" 알약(→ /login).
+function AccountSlot() {
+  const { ready, profile } = useAccount();
+  if (!ready) return null;
+  if (!profile)
+    return <Link href="/login" className="inline-flex h-11 items-center rounded-full px-4 text-sm font-bold text-plum-800 shadow-[inset_0_0_0_1.5px_var(--color-line)] active:bg-sunken">로그인</Link>;
+  return (
+    <div className="flex items-center gap-1">
+      <span className="rounded-full bg-sunken px-3 py-1 text-caption font-bold text-plum-800"><span className="font-num">{profile.points.toLocaleString('ko-KR')}</span>점</span>
+      <Link href="/me" aria-label="내 정보" className="grid h-11 w-11 place-items-center">
+        <span aria-hidden className="grid h-9 w-9 place-items-center rounded-full bg-primary font-display text-base text-white">{profile.nickname.slice(0, 1).toUpperCase()}</span>
+      </Link>
+    </div>
+  );
+}
+
+// 로그인 중인데 계정 정보를 다시 불러오지 못했을 때(이미 불러온 계정은 그대로 보여준다)
+function UnstableBanner() {
+  const { error, profile, refresh } = useAccount();
+  if (!error || !profile) return null;
+  return (
+    <div role="alert" className="mx-4 mb-2 flex items-center justify-between gap-2 rounded-lg bg-danger-soft px-4 py-2 text-sm text-danger">
+      <span>연결이 불안정해요</span>
+      <button type="button" onClick={() => void refresh()} className="inline-flex h-11 items-center px-2 font-bold underline underline-offset-4">다시 시도</button>
+    </div>
+  );
+}
+
 export function TopBar({ right }: { right?: ReactNode }) {
   return (
-    <header className="flex h-14 shrink-0 items-center justify-between px-4">
-      <Link href="/" aria-label="sudoku vs 홈" className="flex h-11 items-center"><Logo /></Link>
-      {right}
-    </header>
+    <>
+      <header className="flex h-14 shrink-0 items-center justify-between px-4">
+        <Link href="/" aria-label="sudoku vs 홈" className="flex h-11 items-center"><Logo /></Link>
+        {right ?? <AccountSlot />}
+      </header>
+      <UnstableBanner />
+    </>
+  );
+}
+
+// 비로그인 안내 배너(accent 바탕)
+export function LoginBanner({ children }: { children: ReactNode }) {
+  const { profile } = useAccount();
+  if (profile) return null;
+  return (
+    <div className="flex items-center justify-between gap-3 rounded-lg bg-accent px-4 py-3 text-sm text-plum-800">
+      <span className="min-w-0">{children}</span>
+      <Link href="/login" className="inline-flex h-11 shrink-0 items-center rounded-md bg-surface px-4 text-sm font-bold">로그인</Link>
+    </div>
   );
 }
 

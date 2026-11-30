@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Board, stepMarks } from '@/components/Board';
 import { Game } from '@/components/Game';
 import { useAccount } from '@/components/account';
+import { SaveNote, useSave } from '@/components/save';
 import { BackBar, btn, Chip, Icon, Modal } from '@/components/ui';
 import { guidedExample, LESSONS } from '@/content/lessons';
 import { applyStep, computeCandidates, parse } from '@/engine/board';
@@ -62,6 +63,7 @@ export default function LessonPage() {
   const [step, setStep] = useState(0);
   const [order, setOrder] = useState<number[]>([]);
   const [done, setDone] = useState(0);
+  const { save, run, retry, reset } = useSave();
   const [modal, setModal] = useState<'example' | 'next' | 'cleared' | null>(null);
 
   useEffect(() => {
@@ -77,8 +79,9 @@ export default function LessonPage() {
     setDone(0);
     solvedRef.current = [];
     setModal(null);
+    reset();
     setReady(true);
-  }, [L, valid, router, account.ready]);
+  }, [L, valid, router, account.ready, reset]);
 
   const example = useMemo(() => {
     if (!valid) return null;
@@ -98,11 +101,9 @@ export default function LessonPage() {
     solvedRef.current.push({ id, board });
     if (n === PRACTICE) {
       const s = solvedRef.current;
-      // 결과(승점·오류 안내)는 Task 5에서 보여준다. 지금은 흐름만 그대로 둔다.
-      void account.recordLevel(L, s.map((x) => x.id), s.map((x) => x.board)).then(() => {
-        setCleared(true);
-        setModal('cleared');
-      });
+      // 통과 화면은 바로 보여주고, 저장 결과는 그 안에 붙인다. 다음 레벨은 저장된 뒤에만 연다.
+      setModal('cleared');
+      run(() => accountRef.current.recordLevel(L, s.map((x) => x.id), s.map((x) => x.board)), () => setCleared(true));
     } else setModal('next');
   };
   const tabs = ['① 설명', `② 같이 풀기${phase === 1 ? ` ${step + 1}/${example.steps.length}` : ''}`, `③ 연습 ${done}/${PRACTICE}`];
@@ -193,8 +194,10 @@ export default function LessonPage() {
             <br />
             {L < 6 ? <><b>레벨 {L + 1} &apos;{LESSONS[(L + 1) as Level].title}&apos;</b>{iGa(LESSONS[(L + 1) as Level].title)} 열렸어요.</> : <b>모든 기법을 배웠어요!</b>}
           </p>
+          <SaveNote save={save} retry={retry} label="첫 통과" />
           {L < 6 ? (
-            <Link href={`/learn/${L + 1}`} className={btn.primary}>레벨 {L + 1} 시작하기</Link>
+            save.status === 'ok' ? <Link href={`/learn/${L + 1}`} className={btn.primary}>레벨 {L + 1} 시작하기</Link>
+              : <button type="button" disabled className={btn.primary}>레벨 {L + 1} 시작하기</button>
           ) : (
             <Link href="/stages" className={btn.primary}>스테이지 LV.81+ 도전하기</Link>
           )}

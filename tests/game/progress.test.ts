@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import {
-  EMPTY, isFirstStageClear, isLevelOpen, isStageOpen, loadProgress, markNotice, noticeFor, recordLevel, recordStage, saveProgress,
+  EMPTY, currentStageFor, isFirstStageClear, isLevelOpen, isStageOpen, loadProgress, markNotice, noticeFor, recordLevel, recordStage, saveProgress, type Progress,
 } from '@/game/progress';
 
 const mem = () => {
@@ -65,4 +65,11 @@ test('비로그인은 LV.10까지만', () => {
   const p: Record<number, 1 | 2 | 3> = Object.fromEntries(Array.from({ length: 10 }, (_, i) => [i + 1, 3]));
   expect(isStageOpen({ ...EMPTY, stageStars: p }, 11, false)).toBe(false);
   expect(isStageOpen({ ...EMPTY, stageStars: p }, 11, true)).toBe(true);
+});
+
+test('currentStageFor: 비로그인은 LV.10까지만 가리킨다', () => {
+  const ten = { ...EMPTY, stageStars: Object.fromEntries(Array.from({ length: 10 }, (_, i) => [i + 1, 1])) as Progress['stageStars'] };
+  expect(currentStageFor(ten, false)).toBeNull();
+  expect(currentStageFor(ten, true)).toBe(11);
+  expect(currentStageFor(EMPTY, false)).toBe(1);
 });

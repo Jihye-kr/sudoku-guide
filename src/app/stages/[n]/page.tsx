@@ -5,10 +5,11 @@ import { useParams, useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAccount } from '@/components/account';
 import { Game } from '@/components/Game';
+import { SaveNote, useSave } from '@/components/save';
 import { BackBar, Badge, btn, Chip, Icon, Modal, Stars } from '@/components/ui';
 import type { Level } from '@/engine/types';
 import { LEVEL_TITLES, STAGE_COUNT, stageLevel, stagePuzzle } from '@/game/bank';
-import { isStageOpen, noticeFor } from '@/game/progress';
+import { GUEST_STAGE_LIMIT, isStageOpen, noticeFor } from '@/game/progress';
 
 type Result = { stars: 1 | 2 | 3; mistakes: number; hintsUsed: number; board: string };
 
@@ -30,6 +31,7 @@ export default function StagePage() {
   const [notice, setNotice] = useState<Level | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState<Result | null>(null);
+  const { save, run, retry, reset } = useSave();
 
   useEffect(() => {
     if (!account.ready) return;
@@ -38,18 +40,17 @@ export default function StagePage() {
     setNotice(noticeFor(p, n));
     setBest(p.stageStars[n]);
     setResult(null);
+    reset();
     setReady(true);
-  }, [n, valid, router, account.ready, signedIn]);
+  }, [n, valid, router, account.ready, signedIn, reset]);
 
   const onDone = useCallback(
     (r: Result) => {
-      // 결과(승점·오류 안내)는 Task 5에서 보여준다. 지금은 흐름만 그대로 둔다.
-      void accountRef.current.recordStage(n, r.board, r.stars).then(() => {
-        setBest((b) => Math.max(r.stars, b ?? 0));
-        setResult(r);
-      });
+      // 결과 화면은 바로 보여주고, 저장 결과(승점·실패 안내)는 그 아래에 붙인다. 최고 별은 저장된 뒤에만 바꾼다.
+      setResult(r);
+      run(() => accountRef.current.recordStage(n, r.board, r.stars), () => setBest((b) => Math.max(r.stars, b ?? 0)));
     },
-    [n],
+    [n, run],
   );
 
   // 안내는 버튼을 눌렀을 때 본 것으로 저장한다(effect에서 저장하면 StrictMode의 두 번 실행에 안내가 사라진다).
@@ -108,14 +109,18 @@ export default function StagePage() {
             <div className="flex flex-wrap justify-center gap-2">
               <Chip>오답 {result.mistakes} · 힌트 {result.hintsUsed}</Chip>
               {best && best > result.stars && <Chip>최고 기록 별 {best}개</Chip>}
+              {save.status === 'ok' && <SaveNote save={save} retry={retry} label="첫 클리어" />}
             </div>
+            {save.status !== 'ok' && <SaveNote save={save} retry={retry} label="첫 클리어" />}
             <div className="flex-1" />
-            {n < STAGE_COUNT ? (
-              <Link href={`/stages/${n + 1}`} className={`${btn.primary} w-full`}>다음 스테이지 · LV.{n + 1}</Link>
-            ) : (
+            {n >= STAGE_COUNT || (!signedIn && n >= GUEST_STAGE_LIMIT) ? (
               <Link href="/stages" className={`${btn.primary} w-full`}>스테이지 지도로</Link>
+            ) : save.status !== 'ok' && best === undefined ? (
+              <button type="button" disabled className={`${btn.primary} w-full`}>다음 스테이지 · LV.{n + 1}</button>
+            ) : (
+              <Link href={`/stages/${n + 1}`} className={`${btn.primary} w-full`}>다음 스테이지 · LV.{n + 1}</Link>
             )}
-            <button type="button" onClick={() => { setResult(null); setAttempt((a) => a + 1); }} className={`${btn.line} w-full`}>다시 하기</button>
+            <button type="button" onClick={() => { setResult(null); reset(); setAttempt((a) => a + 1); }} className={`${btn.line} w-full`}>다시 하기</button>
           </div>
         </div>
       )}

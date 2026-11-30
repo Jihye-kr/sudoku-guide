@@ -2,11 +2,11 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
-import { Badge, Icon, Stars, TabBar, TopBar } from '@/components/ui';
+import { Badge, Icon, LoginBanner, Stars, TabBar, TopBar } from '@/components/ui';
 import { useAccount } from '@/components/account';
 import type { Level } from '@/engine/types';
 import { LEVEL_TITLES, STAGE_COUNT, stageLevel } from '@/game/bank';
-import { currentStage, isStageOpen, totalStars, type Progress } from '@/game/progress';
+import { currentStageFor, GUEST_STAGE_LIMIT, isStageOpen, totalStars, type Progress } from '@/game/progress';
 
 const stages = Array.from({ length: STAGE_COUNT }, (_, i) => i + 1);
 const LEVELS: Level[] = [1, 2, 3, 4, 5, 6];
@@ -63,11 +63,11 @@ function Band({ L, p, signedIn, cur, open, onToggle }: { L: Level; p: Progress; 
 
 export default function StagesPage() {
   const { ready, profile, progress: p } = useAccount();
-  const cur = ready ? currentStage(p) : null;
+  const cur = ready ? currentStageFor(p, !!profile) : null;
   const [toggled, setToggled] = useState<Record<number, boolean>>({});
   if (!ready) return null;
   // 지금 도전 중인 구간만 펼치고 나머지는 접는다. 누르면 바뀐다.
-  const curBand = stageLevel(cur ?? STAGE_COUNT);
+  const curBand = stageLevel(cur ?? (profile ? STAGE_COUNT : GUEST_STAGE_LIMIT));
   const isOpen = (L: Level) => toggled[L] ?? L === curBand;
 
   return (
@@ -80,6 +80,7 @@ export default function StagesPage() {
             <Icon name="star" size={16} className="text-brand" />{totalStars(p)} / {STAGE_COUNT * 3}
           </span>
         </div>
+        <LoginBanner>로그인하면 LV.11부터 이어서 할 수 있어요</LoginBanner>
         {LEVELS.map((L) => (
           <Band key={L} L={L} p={p} signedIn={!!profile} cur={cur} open={isOpen(L)} onToggle={() => setToggled({ ...toggled, [L]: !isOpen(L) })} />
         ))}

@@ -1,13 +1,16 @@
 'use client';
 
+import { usePathname } from 'next/navigation';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Level } from '@/engine/types';
 import { classifyAfterFetchError, fetchAccount, submitLevel, submitStage, type Profile, type SubmitResult } from '@/game/account';
 import { EMPTY, loadProgress, markNotice as markNoticeIn, recordLevel as recordLevelIn, recordStage as recordStageIn, saveProgress, type Progress } from '@/game/progress';
+import { btn } from '@/components/ui';
 import { createClient } from '@/lib/supabase/client';
 
 type Account = {
   ready: boolean;
+  error: boolean; // 로그인 중인데 불러오지 못함
   profile: Profile | null;
   progress: Progress;
   recordStage(n: number, board: string, stars: 1 | 2 | 3): Promise<SubmitResult>;
@@ -16,6 +19,7 @@ type Account = {
   refresh(): Promise<void>;
 };
 
+const AUTH_PATHS = ['/login', '/signup', '/forgot-password', '/reset-password'];
 const Ctx = createContext<Account | null>(null);
 const NETWORK: SubmitResult = { ok: false, error: 'network' };
 const GUEST_OK: SubmitResult = { ok: true, pointsAdded: 0, points: 0 };
@@ -86,7 +90,21 @@ export function AccountProvider({ children }: { children: ReactNode }) {
     },
   }), [state, sb, refresh]);
 
-  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+  const path = usePathname();
+  // 계정을 아직 못 불러왔으면 빈 화면 대신 다시 시도를 보여준다. 로그인·가입 화면은 계속 쓸 수 있다.
+  const blocked = state.error && !state.profile && !AUTH_PATHS.includes(path);
+
+  return (
+    <Ctx.Provider value={value}>
+      {blocked ? (
+        <main className="flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center">
+          <h1 className="font-display text-title">계정 정보를 불러오지 못했어요</h1>
+          <p className="text-sm text-muted">인터넷 연결을 확인해 주세요</p>
+          <button type="button" onClick={() => void refresh()} className={`${btn.primary} mt-2`}>다시 시도</button>
+        </main>
+      ) : children}
+    </Ctx.Provider>
+  );
 }
 
 export function useAccount(): Account {
