@@ -14,13 +14,14 @@ export const metadata: Metadata = {
   description: '스도쿠를 푸는 방법을 알려주는 길잡이',
 };
 // meta 태그는 CSS 변수를 읽지 못해 값을 직접 쓴다. globals.css의 cream-50과 같아야 한다.
-export const viewport: Viewport = { themeColor: '#fdfbe0' };
+// viewportFit cover: 아이폰 홈 화면 앱에서 env(safe-area-inset-*)가 0이 아닌 실제 값이 되게 한다.
+export const viewport: Viewport = { themeColor: '#fdfbe0', viewportFit: 'cover' };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="ko" className={`${fraunces.variable} ${jua.variable} ${noto.variable}`}>
       <body className="font-sans antialiased">
-        <div className="mx-auto flex min-h-dvh w-full max-w-[480px] flex-col"><AccountProvider><BattleWatch>{children}</BattleWatch></AccountProvider></div>
+        <div className="mx-auto flex min-h-dvh w-full max-w-[480px] flex-col pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]"><AccountProvider><BattleWatch>{children}</BattleWatch></AccountProvider></div>
       </body>
     </html>
   );
