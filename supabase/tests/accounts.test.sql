@@ -48,7 +48,7 @@ select is(submit_stage(1, current_setting('t.s1'), 1), '{"stars":3,"points_added
 select throws_ok($$select submit_stage(3, current_setting('t.s3'), 3)$$, 'P0001', 'locked', '스테이지 2를 안 깨면 3은 locked');
 select throws_ok($$select submit_stage(1, current_setting('t.wrong'), 3)$$, 'P0001', 'wrong_board', '틀린 판은 wrong_board');
 select throws_ok($$select submit_stage(1, current_setting('t.s1'), 4)$$, 'P0001', 'bad_input', '별 4는 bad_input');
-select throws_ok($$select submit_stage(1, left(current_setting('t.s1'), 80), 3)$$, 'P0001', 'bad_input', '80자 판은 bad_input');
+select throws_ok($$select submit_stage(1, left(current_setting('t.s1'), -1), 3)$$, 'P0001', 'bad_input', '한 칸 모자란 판은 bad_input');
 select is((select points from profiles), 3, '실패한 제출 뒤에도 승점 3');
 
 select is(submit_level(1, current_setting('t.l1ids')::text[], current_setting('t.l1boards')::text[]), '{"points_added":10,"points":13}'::jsonb, '레벨 1 첫 통과: +10');
