@@ -57,11 +57,14 @@ function explain(s: Step): string {
   }
   const es = s.eliminations ?? [];
   const result = `→ ${list([...new Set(es.map((e) => e.cell))])}에서 후보 ${digitsOf(es)} 지우기`;
+  const ds = (s.digits ?? []).join(', ');
+  const nakedReason = `${u[0]}의 ${list(s.cells)}에는 숫자 ${ds}만 들어가요. 그래서 ${u[0]}의 다른 칸에는 그 숫자가 못 들어가요`;
+  const hiddenReason = `${u[0]}에서 숫자 ${ds}의 자리는 ${list(s.cells)}뿐이에요. 그래서 이 칸들에는 다른 숫자가 못 들어가요`;
   const reason: Record<string, string> = {
-    'naked-pair': `${u[0]}의 ${list(s.cells)}에는 두 숫자만 들어가요. 그래서 같은 줄의 다른 칸에는 그 숫자가 못 들어가요`,
-    'naked-triple': `${u[0]}의 ${list(s.cells)}에는 세 숫자만 들어가요. 그래서 다른 칸에는 그 숫자가 못 들어가요`,
-    'hidden-pair': `${u[0]}에서 두 숫자가 ${list(s.cells)}에만 들어갈 수 있어요. 그래서 이 칸들에는 다른 숫자가 못 들어가요`,
-    'hidden-triple': `${u[0]}에서 세 숫자가 ${list(s.cells)}에만 들어갈 수 있어요. 그래서 이 칸들에는 다른 숫자가 못 들어가요`,
+    'naked-pair': nakedReason,
+    'naked-triple': nakedReason,
+    'hidden-pair': hiddenReason,
+    'hidden-triple': hiddenReason,
     pointing: `${u[0]}에서 숫자 ${digitsOf(es)}의 자리가 모두 ${u[1]}에 있어요. 그래서 ${u[1]}의 상자 밖 칸에는 못 들어가요`,
     'box-line': `${u[0]}에서 숫자 ${digitsOf(es)}의 자리가 모두 ${u[1]} 안에 있어요. 그래서 그 상자의 다른 칸에는 못 들어가요`,
     'x-wing': `${u[0]}과 ${u[1]}에서 숫자 ${digitsOf(es)}의 자리가 같은 두 곳(${list(s.cells)})뿐이에요. 그래서 그 두 교차줄의 다른 칸에는 못 들어가요`,

@@ -27,3 +27,7 @@ test('퍼즐 중복 없음', () => {
   const ps = all().map((p) => p.puzzle);
   expect(new Set(ps).size).toBe(ps.length);
 });
+test('스테이지 LV.1–10은 점점 어려워진다 (풀어야 할 칸 수가 계속 늘어남)', () => {
+  const counts = bank.stages.slice(0, 10).map((p) => p.hardestCount);
+  counts.slice(1).forEach((c, i) => expect(c).toBeGreaterThan(counts[i]));
+});

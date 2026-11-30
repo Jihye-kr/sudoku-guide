@@ -37,3 +37,11 @@ test('짝은 있지만 지울 후보가 없으면 null', () => {
   const cands = Array(81).fill(0); cands[0] = mask(1, 2); cands[1] = mask(1, 2);
   expect(nakedPair(grid, cands)).toBeNull();
 });
+test('짝·숨은 짝 단계는 짝이 되는 숫자를 기록한다', () => {
+  const a = emptyWith({ 0: [1, 2], 1: [1, 2] });
+  expect(nakedPair(a.grid, a.cands)!.digits).toEqual([1, 2]);
+  const over: Record<number, number[]> = {};
+  for (let c = 0; c < 9; c++) over[c] = c === 4 || c === 5 ? [1, 2, 3, 8, 9] : [1, 2, 3, 4, 5, 6, 7];
+  const b = emptyWith(over);
+  expect(hiddenPair(b.grid, b.cands)!.digits).toEqual([8, 9]);
+});

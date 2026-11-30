@@ -19,7 +19,7 @@ const naked = (n: number, technique: TechniqueId): Finder => (grid, cands) => {
         if (cells.includes(c)) continue;
         for (const digit of bits(cands[c] & union)) eliminations.push({ cell: c, digit });
       }
-      if (eliminations.length) return { technique, units: [unit], cells, eliminations };
+      if (eliminations.length) return { technique, units: [unit], cells, digits: bits(union), eliminations };
     }
   }
   return null;
@@ -37,7 +37,7 @@ const hidden = (n: number, technique: TechniqueId): Finder => (grid, cands) => {
       const keep = ds.reduce((m, d) => m | (1 << d), 0);
       const eliminations: CellDigit[] = [];
       for (const c of cells) for (const digit of bits(cands[c] & ~keep)) eliminations.push({ cell: c, digit });
-      if (eliminations.length) return { technique, units: [unit], cells, eliminations };
+      if (eliminations.length) return { technique, units: [unit], cells, digits: ds, eliminations };
     }
   }
   return null;

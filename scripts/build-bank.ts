@@ -3,7 +3,7 @@
 import { writeFileSync } from 'node:fs';
 import { format } from '../src/engine/board';
 import { grade } from '../src/engine/solver';
-import { generateSolution, makePuzzle, mulberry32, type Bank, type Puzzle } from '../src/engine/generator';
+import { generateSolution, makePuzzle, mulberry32, shuffle, type Bank, type Puzzle } from '../src/engine/generator';
 import type { Level } from '../src/engine/types';
 
 const SEED = 20261130;
@@ -29,6 +29,15 @@ for (const L of [1, 2, 3, 4, 5, 6] as Level[]) {
     seen.add(puzzle);
     found.push({ puzzle, solution: format(solution), level: L, hardestCount: g.hardestCount, clues: p.filter((v) => v).length });
   }
+  // 레벨 1(마지막 남은 칸만)은 빈칸 수가 곧 난이도다. 생성기는 늘 최대(약 21칸)까지 지우므로,
+  // 정답 숫자를 다시 채워 빈칸 3, 5, … 21칸으로 곡선을 만든다. 숫자를 더해도 레벨 1로 풀린다.
+  if (L === 1) found.slice(0, STAGES[1]).forEach((f, i) => {
+    const p = f.puzzle.split('').map(Number);
+    const blanks = shuffle(p.flatMap((v, c) => (v ? [] : [c])), rng);
+    for (const c of blanks.slice(0, Math.max(0, blanks.length - (3 + 2 * i)))) p[c] = Number(f.solution[c]);
+    const g = grade(p)!;
+    Object.assign(f, { puzzle: format(p), hardestCount: g.hardestCount, clues: p.filter((v) => v).length });
+  });
   const stages = found
     .slice(0, STAGES[L])
     .sort((a, b) => a.hardestCount - b.hardestCount || b.clues - a.clues);

@@ -14,5 +14,6 @@ export type Step = {
   cells: number[]; // 근거가 되는 칸
   placement?: CellDigit; // 값 확정
   eliminations?: CellDigit[]; // 후보 제거
+  digits?: number[]; // 짝·세쌍을 이루는 숫자
 };
 export type Finder = (grid: Grid, cands: Cands) => Step | null;
