@@ -1,6 +1,8 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(51);
+-- 로컬에 남은 데이터와 섞이지 않게 비우고 시작한다(트랜잭션이라 끝나면 되돌아간다)
+delete from auth.users;
+select plan(55);
 
 insert into auth.users (id, email, raw_user_meta_data) values
   ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'a@test.dev', '{"nickname":"에이"}'),
@@ -53,6 +55,11 @@ set local request.jwt.claims to '{"sub":"bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb","
 select is(respond_battle(current_setting('t.b2')::uuid, false), 'declined', 'B 거절');
 select is((select status from battles where id = current_setting('t.b2')::uuid), 'declined', '상태 declined');
 reset role;
+set local role authenticated;
+set local request.jwt.claims to '{"sub":"aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa","role":"authenticated"}';
+select throws_ok($$select challenge('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 1)$$, 'P0001', 'too_soon', '거절당한 직후엔 다시 신청 못 함');
+reset role;
+update battles set ended_at = now() - interval '11 seconds' where id = current_setting('t.b2')::uuid;
 
 set local role authenticated;
 set local request.jwt.claims to '{"sub":"aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa","role":"authenticated"}';
@@ -66,10 +73,18 @@ set local role authenticated;
 set local request.jwt.claims to '{"sub":"aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa","role":"authenticated"}';
 select lives_ok(format('select cancel_battle(%L)', current_setting('t.b3')), '보낸 사람이 취소');
 select is((select status from battles where id = current_setting('t.b3')::uuid), 'cancelled', '상태 cancelled');
+select throws_ok($$select challenge('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 1)$$, 'P0001', 'too_soon', '취소 직후엔 다시 신청 못 함');
+reset role;
+update battles set ended_at = now() - interval '11 seconds' where id = current_setting('t.b3')::uuid;
+set local role authenticated;
+set local request.jwt.claims to '{"sub":"aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa","role":"authenticated"}';
 
 -- ===== 수락 =====
 select set_config('t.b4', challenge('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 1)::text, true);
+select battle_ping(current_setting('t.b4')::uuid);
 reset role;
+select is((select seen_at from battle_boards where battle_id = current_setting('t.b4')::uuid and user_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'),
+  null, '수락 전 신호는 들어온 것으로 치지 않는다');
 set local role authenticated;
 set local request.jwt.claims to '{"sub":"bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb","role":"authenticated"}';
 select is(respond_battle(current_setting('t.b4')::uuid, true), 'active', 'B 수락');
@@ -150,6 +165,7 @@ set local request.jwt.claims to '{"sub":"bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb","
 select is((select (s->'me'->>'board', (s->'opp'->>'filled')::int)::text from battle_state(current_setting('t.b4')::uuid) s),
   (current_setting('t.pz'), 1)::text, 'B의 판은 그대로, 상대 진행 1');
 select ok((select not (s::text like '%' || current_setting('t.sol') || '%') and not s ? 'solution' from battle_state(current_setting('t.b4')::uuid) s), '응답에 정답 없음');
+select battle_ping(current_setting('t.b4')::uuid); -- B도 대결 화면에 들어왔다
 reset role;
 
 set local role authenticated;
@@ -222,6 +238,19 @@ set local request.jwt.claims to '{"sub":"bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb","
 select battle_ping(current_setting('t.b11')::uuid);
 select is((select s->>'status' || '/' || (s->>'end_reason') from battle_state(current_setting('t.b11')::uuid) s), 'void/both_left', '먼저 돌아와 신호를 보내도 둘 다 끊긴 대결은 무효');
 select is(claim_disconnect(current_setting('t.b11')::uuid)->>'result', 'over', '끊김 승리를 가져갈 수 없다');
+reset role;
+-- 상대가 한 번도 들어오지 않았는데 다 풀면 무효
+select set_config('t.b12', pg_temp.newb()::text, true);
+update battle_boards set seen_at = null where battle_id = current_setting('t.b12')::uuid and user_id = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb';
+select set_config('t.sol12', (select solution from battle_puzzles where id = 'B1-1'), true);
+set local role authenticated;
+set local request.jwt.claims to '{"sub":"aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa","role":"authenticated"}';
+do $$ declare pz text := (select puzzle from battles where id = current_setting('t.b12')::uuid); begin
+  for i in 1 .. 81 loop
+    if substr(pz, i, 1) = '0' then perform play(current_setting('t.b12')::uuid, i - 1, substr(current_setting('t.sol12'), i, 1)::int); end if;
+  end loop;
+end $$;
+select is((select status || '/' || end_reason from battles where id = current_setting('t.b12')::uuid), 'void/no_show', '들어오지 않은 상대에게 이기면 무효');
 reset role;
 select is((select array_agg(points order by nickname) from profiles where nickname in ('에이', '비비')), array[5, 90], '무효는 승점 없음');
 
