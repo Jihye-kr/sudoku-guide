@@ -1,5 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
+-- 로컬에 남은 데이터와 섞이지 않게 비우고 시작한다(트랜잭션이라 끝나면 되돌아간다)
+delete from auth.users;
 select plan(28);
 
 -- 테스트 데이터: 정답을 세션 설정에 담아 두고 사용자 역할에서 꺼내 쓴다(사용자는 puzzles를 못 읽는다).

@@ -49,3 +49,10 @@ test('순위: 나와 친구만, 동점은 같은 등수', () => {
   ]);
   expect(r.map((x) => [x.id, x.rank])).toEqual([['a', 1], ['c', 1], ['b', 3]]);
 });
+
+test('이미 처리된 요청은 코드 문구가 아니다', async () => {
+  const { friendErrorText } = await import('@/game/friends');
+  expect(friendErrorText('not_found', 'code')).toBe('그 코드의 친구를 찾지 못했어요');
+  expect(friendErrorText('not_found', 'request')).toBe('이미 처리된 요청이에요');
+  expect(friendErrorText('network', 'request')).toBe('연결이 불안정해요. 다시 시도해 주세요');
+});

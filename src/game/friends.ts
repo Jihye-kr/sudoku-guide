@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { call } from './rpc';
 
 export type FriendState = 'me' | 'friend' | 'incoming' | 'outgoing';
 // points는 나와 친구만 보인다(요청 중인 상대는 null)
@@ -15,23 +16,18 @@ export const FRIEND_ERROR_TEXT: Record<FriendError, string> = {
   network: '연결이 불안정해요. 다시 시도해 주세요',
 };
 
-async function call<T>(sb: SupabaseClient, fn: string, args?: object): Promise<Result<T>> {
-  try {
-    const { data, error } = await sb.rpc(fn, args);
-    if (!error) return { ok: true, data: data as T };
-    // 세션이 죽어 anon으로 나가면 42501, 만료된 JWT는 PGRST301 (account.ts와 같은 규칙)
-    if (error.code === '42501' || error.code === 'PGRST301') return { ok: false, error: 'not_signed_in' };
-    return { ok: false, error: error.message in FRIEND_ERROR_TEXT ? (error.message as FriendError) : 'network' };
-  } catch {
-    return { ok: false, error: 'network' };
-  }
-}
+// 받은·보낸 요청에 대한 not_found는 그 사이 상대가 처리한 경우다
+export const friendErrorText = (e: FriendError, ctx: 'code' | 'request') =>
+  e === 'not_found' && ctx === 'request' ? '이미 처리된 요청이에요' : FRIEND_ERROR_TEXT[e];
 
-export const listFriends = (sb: SupabaseClient) => call<FriendRow[]>(sb, 'friend_list');
-export const requestFriend = (sb: SupabaseClient, code: string) => call<'sent' | 'accepted'>(sb, 'request_friend', { p_code: code });
-export const respondFriend = (sb: SupabaseClient, fromId: string, accept: boolean) => call<null>(sb, 'respond_friend', { p_from: fromId, p_accept: accept });
-export const cancelRequest = (sb: SupabaseClient, toId: string) => call<null>(sb, 'cancel_request', { p_to: toId });
-export const removeFriend = (sb: SupabaseClient, otherId: string) => call<null>(sb, 'remove_friend', { p_other: otherId });
+const KNOWN = ['not_found', 'self', 'already_friends', 'already_requested'] as const;
+const rpc = <T>(sb: SupabaseClient, fn: string, args?: object) => call<T, (typeof KNOWN)[number]>(sb, fn, KNOWN, args);
+
+export const listFriends = (sb: SupabaseClient) => rpc<FriendRow[]>(sb, 'friend_list');
+export const requestFriend = (sb: SupabaseClient, code: string) => rpc<'sent' | 'accepted'>(sb, 'request_friend', { p_code: code });
+export const respondFriend = (sb: SupabaseClient, fromId: string, accept: boolean) => rpc<null>(sb, 'respond_friend', { p_from: fromId, p_accept: accept });
+export const cancelRequest = (sb: SupabaseClient, toId: string) => rpc<null>(sb, 'cancel_request', { p_to: toId });
+export const removeFriend = (sb: SupabaseClient, otherId: string) => rpc<null>(sb, 'remove_friend', { p_other: otherId });
 
 // 나와 친구만, 승점 내림차순. 동점은 같은 등수, 다음 등수는 건너뛴다(1, 1, 3).
 export function rankBoard(rows: FriendRow[]): (FriendRow & { points: number; rank: number })[] {
