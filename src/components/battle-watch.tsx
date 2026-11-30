@@ -81,7 +81,8 @@ export function BattleWatch({ children }: { children: ReactNode }) {
     prev.current = rows;
   }, [rows, uid, path, router]);
 
-  const inviteLeft = useCallback((b: BattleRow) => Math.max(0, Math.ceil((Date.parse(b.created_at) + INVITE_MS - now) / 1000)), [now]);
+  // 기기 시계가 서버보다 늦으면 60을 넘을 수 있어 막는다(만료는 서버가 판정)
+  const inviteLeft = useCallback((b: BattleRow) => Math.min(INVITE_MS / 1000, Math.max(0, Math.ceil((Date.parse(b.created_at) + INVITE_MS - now) / 1000))), [now]);
   const list = Object.values(rows);
   const live = (r: BattleRow) => r.status === 'invited' && inviteLeft(r) > 0;
   const incoming = list.find((r) => r.opponent === uid && live(r)) ?? null;
