@@ -2,7 +2,7 @@
 
 // sudoku vs 공통 UI. 규격은 docs/design-system.md §5.
 import Link from 'next/link';
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type InputHTMLAttributes, type ReactNode } from 'react';
 
 /* ---------- 아이콘 (와이어프레임 세트: 24 격자, 선 2px, 둥근 끝) ---------- */
 const ICONS = {
@@ -26,6 +26,8 @@ const ICONS = {
   rank: '<path d="M4 8.5l4.2 3.8L12 6l3.8 6.3L20 8.5 18.6 19H5.4z"/><path d="M8 15.5h8"/>',
   bolt: '<path d="M13.5 3L6 13.5h5.2L10.5 21 18 10.5h-5.2z"/>',
   party: '<path d="M4 20.5l4.2-11.3 7.1 7.1z"/><path d="M14.5 3.5v2.2M20.5 9.5h-2.2M18.6 5.4L17 7M12.2 9.4c1-1.5 1-3 .2-4.4M14.6 11.8c1.5-1 3-1 4.4-.2"/>',
+  mail: '<rect x="3.5" y="5.5" width="17" height="13" rx="3"/><path d="M4.5 7.5l7.5 5.5 7.5-5.5"/>',
+  copy: '<rect x="8.5" y="8.5" width="11.5" height="11.5" rx="3"/><path d="M15.5 8.5V7A2.5 2.5 0 0 0 13 4.5H7A2.5 2.5 0 0 0 4.5 7v6A2.5 2.5 0 0 0 7 15.5h1.5"/>',
   tip: '<path d="M9.5 18h5M10.5 21h3M12 3a6 6 0 0 0-3.6 10.8c.7.5 1.1 1.3 1.1 2.2h5c0-.9.4-1.7 1.1-2.2A6 6 0 0 0 12 3z"/>',
 } as const;
 export type IconName = keyof typeof ICONS;
@@ -209,4 +211,34 @@ export function useToast(): [ReactNode, (msg: string) => void] {
     </div>
   );
   return [node, show];
+}
+
+/* ---------- 입력칸: 라벨 · 입력 · 한 줄 메시지 (오류는 칸 바로 아래, aria-describedby로 연결) ---------- */
+export function Field({ label, id, msg, tone, ...input }: {
+  label: string; id: string; msg?: string | null; tone?: 'err' | 'ok';
+} & InputHTMLAttributes<HTMLInputElement>) {
+  const [show, setShow] = useState(false);
+  const isPw = input.type === 'password';
+  const ring = tone === 'err' ? 'shadow-[inset_0_0_0_2px_var(--color-danger)]'
+    : tone === 'ok' ? 'shadow-[inset_0_0_0_2px_var(--color-success)]'
+    : 'shadow-[inset_0_0_0_1.5px_var(--color-line)] focus:shadow-[inset_0_0_0_2px_var(--color-brand)]';
+  return (
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor={id} className="text-sm font-bold">{label}</label>
+      <div className="relative">
+        <input
+          {...input} id={id} type={isPw && show ? 'text' : input.type}
+          aria-invalid={tone === 'err' || undefined} aria-describedby={msg ? `${id}-msg` : undefined}
+          className={`h-12 w-full rounded-lg bg-surface px-4 text-base outline-none ${isPw ? 'pr-14' : ''} ${ring}`}
+        />
+        {isPw && (
+          <button type="button" onClick={() => setShow((v) => !v)} aria-pressed={show}
+            className="absolute inset-y-0 right-0 grid w-14 place-items-center text-caption font-bold text-brand-strong">
+            {show ? '숨기기' : '보기'}
+          </button>
+        )}
+      </div>
+      {msg && <p id={`${id}-msg`} className={`text-caption ${tone === 'err' ? 'text-danger' : tone === 'ok' ? 'text-success' : 'text-muted'}`}>{msg}</p>}
+    </div>
+  );
 }

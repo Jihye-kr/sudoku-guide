@@ -1,0 +1,35 @@
+export function nicknameError(s: string): string | null {
+  return /^[가-힣A-Za-z0-9]{2,10}$/.test(s) ? null : '2~10자, 한글·영문·숫자만 쓸 수 있어요';
+}
+
+export function passwordError(s: string): string | null {
+  return s.length >= 8 && /[A-Za-z]/.test(s) && /\d/.test(s) ? null : '8자 이상, 영문과 숫자를 섞어 주세요';
+}
+
+export type AuthErrorKey = 'email_taken' | 'nickname_taken' | 'invalid_credentials' | 'email_not_confirmed' | 'weak_password' | 'rate_limited' | 'link_expired' | 'unknown';
+
+export function authErrorKey(e: { code?: string; message?: string; status?: number }): AuthErrorKey {
+  switch (e.code) {
+    case 'invalid_credentials': return 'invalid_credentials';
+    case 'email_not_confirmed': return 'email_not_confirmed';
+    case 'user_already_exists': case 'email_exists': return 'email_taken';
+    case 'weak_password': return 'weak_password';
+    case 'over_email_send_rate_limit': case 'over_request_rate_limit': return 'rate_limited';
+    case 'otp_expired': return 'link_expired';
+  }
+  if (e.status === 429) return 'rate_limited';
+  // 가입 트리거의 닉네임 문제(중복 등)는 Auth에 이 일반 문구로만 전달된다
+  if (e.message?.includes('Database error saving new user')) return 'nickname_taken';
+  return 'unknown';
+}
+
+export const AUTH_MESSAGES: Record<AuthErrorKey, string> = {
+  email_taken: '이미 가입된 이메일이에요.',
+  nickname_taken: '이미 쓰는 닉네임이에요',
+  invalid_credentials: '이메일 또는 비밀번호가 맞지 않아요',
+  email_not_confirmed: '아직 메일 확인을 안 했어요.',
+  weak_password: '8자 이상, 영문과 숫자를 섞어 주세요',
+  rate_limited: '잠시 후 다시 시도해 주세요',
+  link_expired: '링크가 만료됐어요',
+  unknown: '문제가 생겼어요. 잠시 후 다시 시도해 주세요',
+};
