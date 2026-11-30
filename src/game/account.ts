@@ -45,3 +45,8 @@ export const submitStage = (sb: SupabaseClient, n: number, board: string, stars:
   submit(sb, 'submit_stage', { p_stage: n, p_board: board, p_stars: stars });
 export const submitLevel = (sb: SupabaseClient, L: Level, puzzleIds: string[], boards: string[]) =>
   submit(sb, 'submit_level', { p_level: L, p_puzzle_ids: puzzleIds, p_boards: boards });
+
+// 불러오기 실패 뒤 getSession() 결과로 비로그인인지 판정한다. 세션이 없고 오류도 없거나 세션 없음 오류일 때만 비로그인.
+// 그 밖의 오류(만료된 세션의 갱신이 오프라인으로 실패 등)는 로그인 중으로 본다.
+export const classifyAfterFetchError = (session: unknown | null, error: { name?: string } | null): 'guest' | 'signed-in' =>
+  session || (error && error.name !== 'AuthSessionMissingError') ? 'signed-in' : 'guest';

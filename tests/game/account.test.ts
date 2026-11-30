@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { fetchAccount, submitLevel, submitStage } from '@/game/account';
+import { classifyAfterFetchError, fetchAccount, submitLevel, submitStage } from '@/game/account';
 
 type Fake = {
   userError?: { name: string; message: string };
@@ -58,4 +58,10 @@ test('data가 객체가 아니면 network', async () => {
 test('getUser 네트워크 오류는 예외, 세션 없음은 null', async () => {
   await expect(fetchAccount(fakeSb({ userError: { name: 'AuthRetryableFetchError', message: 'offline' } }))).rejects.toThrow();
   expect(await fetchAccount(fakeSb({ userError: { name: 'AuthSessionMissingError', message: 'no session' } }))).toBeNull();
+});
+test('불러오기 실패 뒤 세션 판정', () => {
+  expect(classifyAfterFetchError(null, null)).toBe('guest');
+  expect(classifyAfterFetchError({ access_token: 't' }, null)).toBe('signed-in');
+  expect(classifyAfterFetchError(null, { name: 'AuthSessionMissingError' })).toBe('guest');
+  expect(classifyAfterFetchError(null, { name: 'AuthRetryableFetchError' })).toBe('signed-in');
 });
