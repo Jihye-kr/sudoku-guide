@@ -1,6 +1,6 @@
 'use client';
 
-import Link from 'next/link';
+import Link from '@/components/link';
 import { useState } from 'react';
 import { signUp } from '@/app/auth/actions';
 import { ResendButton } from '@/components/resend';
@@ -100,7 +100,7 @@ export default function SignUp() {
             msg={touched.password && pwErr ? pwErr : '8자 이상, 영문과 숫자를 섞어 주세요'}
             tone={touched.password && pwErr ? 'err' : undefined} />
           {fail && fail !== 'email_taken' && fail !== 'nickname_taken' && (
-            <p role="alert" tabIndex={-1} className="rounded-lg bg-danger-soft px-4 py-3 text-sm text-danger">{AUTH_MESSAGES[fail]}</p>
+            <p role="alert" tabIndex={-1} className="anim-in rounded-lg bg-danger-soft px-4 py-3 text-sm text-danger">{AUTH_MESSAGES[fail]}</p>
           )}
           <button type="submit" className={btn.primary} disabled={!ready}>{busy ? '보내는 중…' : '가입하기'}</button>
         </form>

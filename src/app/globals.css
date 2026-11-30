@@ -102,3 +102,37 @@ a {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* 움직임 (§9): fast 120ms · base 200ms · slow 320ms. transform·opacity만 움직인다. */
+@keyframes in-fade { from { opacity: 0; } }
+@keyframes in-up { from { opacity: 0; transform: translateY(8px); } }
+@keyframes in-pop { from { opacity: 0; transform: scale(0.6); } }
+@keyframes in-dialog { from { opacity: 0; transform: translateY(8px) scale(0.96); } }
+@keyframes in-sheet { from { transform: translateY(100%); } }
+@keyframes shake { 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
+
+/* 페이지: 바깥은 투명도만(transform이 있으면 fixed 탭 바가 같이 움직인다), 본문은 살짝 떠오른다 */
+.page { animation: in-fade 200ms ease-out; }
+.page > main { animation: in-up 200ms ease-out; }
+.anim-in { animation: in-up 200ms ease-out; }
+.anim-fade { animation: in-fade 200ms ease-out; }
+.anim-pop { animation: in-pop 200ms cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+.anim-dialog { animation: in-dialog 200ms ease-out; }
+.anim-sheet { animation: in-sheet 200ms cubic-bezier(0.22, 1, 0.36, 1); }
+.anim-result { animation: in-up 320ms ease-out; }
+.anim-shake { animation: shake 240ms ease-in-out; }
+
+/* 사라질 때: 들어올 때의 2/3 시간 (페이지·모달·시트·토스트 140ms, 결과 화면 210ms) */
+@keyframes out-fade { to { opacity: 0; } }
+@keyframes out-up { to { opacity: 0; transform: translateY(-6px); } }
+@keyframes out-dialog { to { opacity: 0; transform: translateY(4px) scale(0.96); } }
+@keyframes out-sheet { to { transform: translateY(100%); } }
+
+.page.leaving { animation: out-fade 140ms ease-in forwards; }
+.page.leaving > main { animation: out-up 140ms ease-in forwards; }
+[data-closing] .anim-fade,
+[data-closing].anim-fade { animation: out-fade 140ms ease-in forwards; }
+[data-closing] .anim-in { animation: out-fade 140ms ease-in forwards; }
+[data-closing] .anim-dialog { animation: out-dialog 140ms ease-in forwards; }
+[data-closing] .anim-sheet { animation: out-sheet 140ms ease-in forwards; }
+[data-closing] .anim-result { animation: out-fade 210ms ease-in forwards; }

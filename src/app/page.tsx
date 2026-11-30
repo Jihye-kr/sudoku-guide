@@ -1,6 +1,6 @@
 'use client';
 
-import Link from 'next/link';
+import Link from '@/components/link';
 import type { ReactNode } from 'react';
 import { Icon, ProgressBar, TabBar, TopBar, type IconName } from '@/components/ui';
 import { useAccount } from '@/components/account';
