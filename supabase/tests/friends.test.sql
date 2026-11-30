@@ -1,5 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
+-- 로컬에 남은 데이터와 섞이지 않게 비우고 시작한다(트랜잭션이라 끝나면 되돌아간다)
+delete from auth.users;
 select plan(30);
 
 insert into auth.users (id, email, raw_user_meta_data) values

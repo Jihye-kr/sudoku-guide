@@ -147,7 +147,8 @@ const TABS: { href: string; icon: IconName; label: string }[] = [
 
 // incoming: 친구 화면처럼 목록을 이미 가진 화면이 넘기는 받은 요청 수(동작 뒤 바로 맞춰지게)
 export function TabBar({ active, incoming }: { active: '/' | '/learn' | '/stages' | '/friends' | '/ranking'; incoming?: number }) {
-  const fetched = useFriendList().rows?.filter((r) => r.state === 'incoming').length ?? 0;
+  // 친구 화면처럼 수를 넘겨받으면 따로 불러오지 않는다
+  const fetched = useFriendList(incoming === undefined).rows?.filter((r) => r.state === 'incoming').length ?? 0;
   const n = incoming ?? fetched;
   return (
     <nav aria-label="주 메뉴" className="fixed inset-x-0 bottom-0 z-10 border-t border-line bg-bg pb-[env(safe-area-inset-bottom)]">
