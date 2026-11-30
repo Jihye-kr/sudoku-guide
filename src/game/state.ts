@@ -1,9 +1,10 @@
-import { PEERS, parse } from '@/engine/board';
-import { getHint, type HintResult } from '@/engine/hint';
+import type { HintResult } from '@/engine/hint';
+import { rulesFor, type Size } from './rules';
 import type { Grid } from '@/engine/types';
 
 export type HintView = HintResult | { kind: 'unavailable' };
 export type GameState = {
+  size: Size;
   puzzle: Grid;
   solution: Grid;
   grid: Grid;
@@ -29,9 +30,10 @@ export type Action =
   | { type: 'hint' };
 
 export function initGame(puzzle: string, solution: string, hintLimit: number | null): GameState {
-  const p = parse(puzzle);
+  const r = rulesFor(puzzle);
+  const p = r.parse(puzzle);
   return {
-    puzzle: p, solution: parse(solution), grid: [...p], notes: Array(81).fill(0),
+    size: r.size, puzzle: p, solution: r.parse(solution), grid: [...p], notes: Array(r.cells).fill(0),
     selected: null, memoMode: false, autoCands: false,
     mistakes: 0, hintsUsed: 0, hintLimit, hint: null, hintStage: 0, history: [], done: false,
   };
@@ -60,7 +62,7 @@ export function reducer(s: GameState, a: Action): GameState {
       return { ...s, autoCands: !s.autoCands };
     case 'input': {
       const c = s.selected;
-      if (c === null || s.done || isGiven(s, c)) return s;
+      if (c === null || s.done || isGiven(s, c) || a.digit < 1 || a.digit > s.size) return s;
       const notes = [...s.notes];
       if (s.memoMode) {
         if (s.grid[c]) return s;
@@ -71,7 +73,7 @@ export function reducer(s: GameState, a: Action): GameState {
       grid[c] = a.digit;
       notes[c] = 0;
       const correct = a.digit === s.solution[c];
-      if (correct) for (const p of PEERS[c]) notes[p] &= ~(1 << a.digit);
+      if (correct) for (const p of rulesFor(s.puzzle).peers[c]) notes[p] &= ~(1 << a.digit);
       return {
         ...s, grid, notes, history: snapshot(s),
         mistakes: s.mistakes + (correct ? 0 : 1),
@@ -98,7 +100,7 @@ export function reducer(s: GameState, a: Action): GameState {
       if (s.hintStage === 0) {
         let hint: HintView;
         try {
-          hint = getHint(s.grid, s.solution);
+          hint = rulesFor(s.puzzle).hint(s.grid, s.solution);
         } catch {
           hint = { kind: 'unavailable' };
         }

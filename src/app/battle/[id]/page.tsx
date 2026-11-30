@@ -9,7 +9,7 @@ import { NumberPad, ToolBar } from '@/components/NumberPad';
 import { BackBar, btn, Modal, ProgressBar, useToast } from '@/components/ui';
 import { parse } from '@/engine/board';
 import { BATTLE_ERROR_TEXT, closedText, battlePing, battleState, claimDisconnect, forfeit, play, resultView, secondsLeft, type BattleState } from '@/game/battle';
-import { keyCommand } from '@/game/keys';
+import { keyCommand, moveCell } from '@/game/keys';
 import { createClient } from '@/lib/supabase/client';
 
 const PING_MS = 5000;
@@ -125,13 +125,7 @@ export default function BattlePage() {
     e.preventDefault();
     if (cmd.type === 'digit') void input(cmd.digit);
     else if (cmd.type === 'memo') setMemo((m) => !m);
-    else if (cmd.type === 'move') {
-      const cur = selected ?? 0;
-      const next = cur + cmd.delta;
-      const sameRow = Math.abs(cmd.delta) === 1 ? Math.floor(next / 9) === Math.floor(cur / 9) : true;
-      if (selected === null) setSelected(0);
-      else if (next >= 0 && next < 81 && sameRow) setSelected(next);
-    }
+    else if (cmd.type === 'move') setSelected(selected === null ? 0 : moveCell(selected, cmd.dir, 9));
   };
   useEffect(() => {
     const h = (e: KeyboardEvent) => keys.current(e);

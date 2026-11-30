@@ -1,4 +1,5 @@
 import { initGame, reducer, isWrong, canHint, stars, type Action, type GameState } from '@/game/state';
+import { rulesFor } from '@/game/rules';
 import { SOLVED, blank } from '../engine/fixtures';
 
 const P = blank(SOLVED, [0, 1, 2]); // 정답 5, 3, 4
@@ -66,4 +67,28 @@ test('엔진이 힌트를 못 주면 unavailable', () => {
 test('별: 힌트를 썼으면 2, 오답이 있으면 1', () => {
   expect(stars(play(start(), { type: 'hint' }, ...solve))).toBe(2);
   expect(stars(play(start(), { type: 'select', cell: 0 }, { type: 'input', digit: 9 }, ...solve))).toBe(1);
+});
+
+const P4 = '0234301221034321', S4 = '1234341221434321';
+test('4×4: 입력·오답·완료·별, 메모 비트는 1..4만', () => {
+  let s = initGame(P4, S4, 3);
+  expect(s.size).toBe(4);
+  s = ([{ type: 'select', cell: 0 }, { type: 'input', digit: 2 }] as Action[]).reduce(reducer, s); // 오답
+  expect(s.mistakes).toBe(1);
+  s = ([{ type: 'erase' }, { type: 'input', digit: 1 }, { type: 'select', cell: 5 }, { type: 'input', digit: 4 },
+       { type: 'select', cell: 10 }, { type: 'input', digit: 4 }] as Action[]).reduce(reducer, s);
+  expect(s.done).toBe(true); expect(stars(s)).toBe(1);
+});
+test('4×4 힌트 3단계와 자동 후보', () => {
+  let s = initGame(P4, S4, null);
+  s = reducer(reducer(reducer(s, { type: 'hint' }), { type: 'hint' }), { type: 'hint' });
+  expect(s.hint?.kind).toBe('steps');
+  expect(rulesFor(P4).candidates(s.grid).every((m) => (m & ~0b11110) === 0)).toBe(true);
+});
+test('판 크기를 넘는 숫자는 입력도 메모도 무시한다', () => {
+  const s0 = reducer(initGame(P4, S4, null), { type: 'select', cell: 0 });
+  const s1 = reducer(s0, { type: 'input', digit: 7 });
+  expect(s1).toBe(s0);
+  const m0 = reducer(s0, { type: 'toggleMemo' });
+  expect(reducer(m0, { type: 'input', digit: 7 })).toBe(m0);
 });

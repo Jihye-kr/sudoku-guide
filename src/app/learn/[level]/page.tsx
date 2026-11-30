@@ -9,11 +9,12 @@ import { useAccount } from '@/components/account';
 import { SaveNote, useSave } from '@/components/save';
 import { BackBar, btn, Chip, Icon, Modal, Presence } from '@/components/ui';
 import { guidedExample, LESSONS } from '@/content/lessons';
-import { applyStep, computeCandidates, parse } from '@/engine/board';
-import { mulberry32, shuffle } from '@/engine/generator';
+import { applyStep } from '@/engine/board';
+import { mulberry32, type Puzzle } from '@/engine/generator';
 import { LEVEL_OF } from '@/engine/solver';
 import type { Level } from '@/engine/types';
-import { levelPuzzles } from '@/game/bank';
+import { examplePuzzle, practiceSet } from '@/game/bank';
+import { rulesFor } from '@/game/rules';
 import { isLevelOpen } from '@/game/progress';
 
 const PRACTICE = 5;
@@ -27,16 +28,17 @@ const iGa = (word: string) => {
 // 예제에서 이 레벨 기법이 처음 쓰이는 순간을 그림으로 보여준다.
 function Figure({ level }: { level: Level }) {
   const fig = useMemo(() => {
-    const p = levelPuzzles(level)[0];
+    const p = examplePuzzle(level);
+    const rules = rulesFor(p.puzzle);
     const { start, steps } = guidedExample(p.puzzle, p.solution, level);
-    const grid = parse(start);
+    const grid = rules.parse(start);
     for (const s of steps.slice(0, -1)) grid[s.cell] = s.digit;
     const last = steps.at(-1)!.steps;
     const from = last.findIndex((s) => LEVEL_OF[s.technique] === level);
     // 그 기법 앞의 후보 제거를 반영해야 그림이 기법과 맞는다.
-    let cands = computeCandidates(grid);
-    for (const st of last.slice(0, from)) cands = applyStep(grid, cands, st).cands;
-    return { grid, given: parse(p.puzzle), cands, marks: stepMarks(last.slice(from), 3) };
+    let cands = rules.candidates(grid);
+    if (level >= 3) for (const st of last.slice(0, from)) cands = applyStep(grid, cands, st).cands;
+    return { grid, given: rules.parse(p.puzzle), cands, marks: stepMarks(last.slice(from), 3) };
   }, [level]);
   return (
     <figure className="flex flex-col items-center gap-2 rounded-xl bg-surface p-4 shadow-card">
@@ -61,9 +63,11 @@ export default function LessonPage() {
   const [phase, setPhase] = useState<Phase>(0);
   const [reachedPhase, setReachedPhase] = useState<Phase>(0);
   const [step, setStep] = useState(0);
-  const [order, setOrder] = useState<number[]>([]);
+  const [set, setSet] = useState<Puzzle[]>([]);
   const [done, setDone] = useState(0);
   const { save, run, retry, reset } = useSave();
+  const ex = useSave(); // 같이 풀기 완료 저장(연습 통과 저장과 따로)
+  const exReset = ex.reset;
   const [modal, setModal] = useState<'example' | 'next' | 'cleared' | null>(null);
   const modalRef = useRef(modal);
   modalRef.current = modal;
@@ -71,11 +75,11 @@ export default function LessonPage() {
   useEffect(() => {
     if (!account.ready) return;
     // 통과/다음 화면이 떠 있는 동안 로그인 상태가 바뀌어도 초기화하지 않는다
-    if (modalRef.current === 'cleared' || modalRef.current === 'next') return;
+    if (modalRef.current) return;
     const p = accountRef.current.progress;
     if (!valid || !isLevelOpen(p, L)) return router.replace('/learn');
     // 연습 문제 순서는 클라이언트에서만 섞는다(서버 렌더와 어긋나지 않게).
-    setOrder(shuffle(levelPuzzles(L).slice(1).map((_, i) => i + 1), mulberry32(Date.now())).slice(0, PRACTICE));
+    setSet(practiceSet(L, mulberry32(Date.now())));
     setCleared(p.learnCleared.includes(L));
     setPhase(0);
     setReachedPhase(0);
@@ -84,12 +88,13 @@ export default function LessonPage() {
     solvedRef.current = [];
     setModal(null);
     reset();
+    exReset();
     setReady(true);
-  }, [L, valid, router, account.ready, reset]);
+  }, [L, valid, router, account.ready, reset, exReset]);
 
   const example = useMemo(() => {
     if (!valid) return null;
-    const p = levelPuzzles(L)[0];
+    const p = examplePuzzle(L);
     return { ...guidedExample(p.puzzle, p.solution, L), solution: p.solution };
   }, [L, valid]);
 
@@ -118,7 +123,7 @@ export default function LessonPage() {
       <main className="flex flex-1 flex-col gap-3 px-4 pb-6">
         <nav aria-label="레벨 단계" className="flex rounded-md bg-sunken p-1">
           {tabs.map((t, i) => {
-            const can = cleared || i <= reachedPhase;
+            const can = cleared || account.progress.examplesDone.includes(L) || i <= reachedPhase;
             return (
               <button key={i} type="button" disabled={!can} onClick={() => go(i as Phase)} aria-current={phase === i ? 'step' : undefined}
                 className={`min-h-11 flex-1 rounded-sm text-caption transition-colors duration-[120ms] ${phase === i ? 'bg-surface font-bold text-plum-800 shadow-card' : 'text-plum-800 disabled:opacity-40'}`}>
@@ -146,12 +151,17 @@ export default function LessonPage() {
             hintLimit={null}
             guide={example.steps[step]}
             guideTitle={`${step + 1} / ${example.steps.length} · 노란 칸에 알맞은 숫자를 넣어 보세요`}
-            onGuideDone={() => (step + 1 < example.steps.length ? setStep(step + 1) : setModal('example'))}
+            onGuideDone={() => {
+              if (step + 1 < example.steps.length) return setStep(step + 1);
+              // 같이 풀기를 마치면 다음 레벨이 열린다(서버는 여러 번 불러도 같다)
+              setModal('example');
+              ex.run(() => accountRef.current.markExample(L));
+            }}
           />
         )}
 
         {phase === 2 && (() => {
-          const p = levelPuzzles(L)[order[Math.min(done, PRACTICE - 1)]];
+          const p = set[Math.min(done, PRACTICE - 1)];
           return (
             <Game
               key={`${p.id}-${done}`}
@@ -180,7 +190,9 @@ export default function LessonPage() {
         <Modal label="같이 풀기 완료">
           <span className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-accent text-plum-800"><Icon name="check" size={28} /></span>
           <h2 className="font-display text-display text-brand-strong">잘했어요!</h2>
+          {L < 6 && ex.save.status === 'ok' && <p className="text-sm leading-relaxed"><b>레벨 {L + 1} &apos;{LESSONS[(L + 1) as Level].title}&apos;</b>{iGa(LESSONS[(L + 1) as Level].title)} 열렸어요.</p>}
           <p className="text-sm leading-relaxed">이제 직접 풀어볼까요? 연습 문제 {PRACTICE}개를 풀면 이 레벨을 통과해요. 막히면 힌트를 마음껏 써도 돼요.</p>
+          <SaveNote save={ex.save} retry={ex.retry} label="같이 풀기" />
           <button type="button" className={btn.primary} onClick={() => go(2)}>연습 시작 <Icon name="arrow" size={20} /></button>
         </Modal>
       )}</Presence>

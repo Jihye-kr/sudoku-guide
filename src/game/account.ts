@@ -12,18 +12,22 @@ export async function fetchAccount(sb: SupabaseClient): Promise<{ profile: Profi
   // 세션 없음만 비로그인이다. 네트워크 오류 등은 예외로 알린다.
   if (error && error.name !== 'AuthSessionMissingError') throw error;
   if (!user) return null;
-  const [pr, st, lv] = await Promise.all([
+  const [pr, st, lv, ex] = await Promise.all([
     sb.from('profiles').select('id, nickname, friend_code, points'),
     sb.from('stage_clears').select('stage, stars'),
     sb.from('level_clears').select('level'),
+    sb.from('example_clears').select('level'),
   ]);
-  if (pr.error || st.error || lv.error) throw new Error('fetch_failed');
+  // 배포 중 DB에 example_clears(20261201000003)가 아직 없을 수 있다: 그때만 빈 목록으로 본다.
+  const exMissing = !!ex.error && (ex.error.code === '42P01' || ex.error.code === 'PGRST205' || /does not exist|could not find the table/i.test(ex.error.message ?? ''));
+  if (pr.error || st.error || lv.error || (ex.error && !exMissing)) throw new Error('fetch_failed');
   const row = pr.data?.[0];
   if (!row) throw new Error('no_profile');
   return {
     profile: { id: row.id, nickname: row.nickname, friendCode: row.friend_code, points: row.points, email: user.email ?? '' },
     progress: {
       learnCleared: (lv.data ?? []).map((r) => r.level as Level),
+      examplesDone: (exMissing ? [] : ex.data ?? []).map((r) => r.level as Level),
       stageStars: Object.fromEntries((st.data ?? []).map((r) => [r.stage, r.stars])),
       noticesSeen: loadProgress().noticesSeen,
     },
@@ -49,6 +53,7 @@ export const submitStage = (sb: SupabaseClient, n: number, board: string, stars:
   submit(sb, 'submit_stage', { p_stage: n, p_board: board, p_stars: stars });
 export const submitLevel = (sb: SupabaseClient, L: Level, puzzleIds: string[], boards: string[]) =>
   submit(sb, 'submit_level', { p_level: L, p_puzzle_ids: puzzleIds, p_boards: boards });
+export const submitExample = (sb: SupabaseClient, L: Level) => submit(sb, 'mark_example', { p_level: L });
 
 // 불러오기 실패 뒤 getSession() 결과로 비로그인인지 판정한다. 세션이 없고 오류도 없거나 세션 없음 오류일 때만 비로그인.
 // 그 밖의 오류(만료된 세션의 갱신이 오프라인으로 실패 등)는 로그인 중으로 본다.

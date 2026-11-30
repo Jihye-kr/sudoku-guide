@@ -3,8 +3,8 @@
 import { usePathname } from 'next/navigation';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Level } from '@/engine/types';
-import { classifyAfterFetchError, fetchAccount, submitLevel, submitStage, type Profile, type SubmitResult } from '@/game/account';
-import { EMPTY, loadProgress, markNotice as markNoticeIn, recordLevel as recordLevelIn, recordStage as recordStageIn, saveProgress, type Progress } from '@/game/progress';
+import { classifyAfterFetchError, fetchAccount, submitExample, submitLevel, submitStage, type Profile, type SubmitResult } from '@/game/account';
+import { EMPTY, loadProgress, markNotice as markNoticeIn, recordExample as recordExampleIn, recordLevel as recordLevelIn, recordStage as recordStageIn, saveProgress, type Progress } from '@/game/progress';
 import { btn } from '@/components/ui';
 import { createClient } from '@/lib/supabase/client';
 
@@ -15,6 +15,7 @@ type Account = {
   progress: Progress;
   recordStage(n: number, board: string, stars: 1 | 2 | 3): Promise<SubmitResult>;
   recordLevel(L: Level, puzzleIds: string[], boards: string[]): Promise<SubmitResult>;
+  markExample(L: Level): Promise<SubmitResult>;
   markNotice(L: Level): void;
   refresh(): Promise<void>;
 };
@@ -86,6 +87,21 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       const r = await submitLevel(sb, L, ids, boards);
       if (r.ok) {
         setState((s) => ({ ...s, progress: recordLevelIn(s.progress, L), profile: s.profile && { ...s.profile, points: r.points } }));
+        await refresh();
+      }
+      return r;
+    },
+    async markExample(L) {
+      if (state.error && !state.profile) return NETWORK;
+      if (!state.profile) {
+        const p = recordExampleIn(loadProgress(), L);
+        saveProgress(p);
+        setState((s) => ({ ...s, progress: p }));
+        return GUEST_OK;
+      }
+      const r = await submitExample(sb, L);
+      if (r.ok) {
+        setState((s) => ({ ...s, progress: recordExampleIn(s.progress, L), profile: s.profile && { ...s.profile, points: r.points } }));
         await refresh();
       }
       return r;

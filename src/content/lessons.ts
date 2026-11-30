@@ -1,8 +1,8 @@
-import { parse } from '@/engine/board';
-import { getHint, hintText, TECHNIQUE_NAMES } from '@/engine/hint';
+import { TECHNIQUE_NAMES } from '@/engine/hint';
 import { LEVEL_OF } from '@/engine/solver';
 import type { Level, Step, TechniqueId } from '@/engine/types';
 import { LEVEL_TITLES } from '@/game/bank';
+import { rulesFor } from '@/game/rules';
 
 export type Lesson = { level: Level; title: string; summary: string; techniques: TechniqueId[]; paragraphs: string[]; tip: string };
 
@@ -11,9 +11,9 @@ const lesson = (level: Level, summary: string, techniques: TechniqueId[], paragr
 
 export const LESSONS: Record<Level, Lesson> = {
   1: lesson(1, '줄이나 상자에 빈칸이 하나만 남으면, 빠진 숫자가 답이에요', ['full-house'], [
-    '스도쿠는 9×9 판의 모든 행, 모든 열, 굵은 선으로 나뉜 3×3 상자마다 1부터 9까지의 숫자가 한 번씩 들어가도록 채우는 퍼즐이에요.',
+    '작은 판부터 시작해요. 4×4 판은 행·열·굵은 선으로 나뉜 2×2 상자마다 1부터 4까지의 숫자가 한 번씩 들어가도록 채우는 퍼즐이에요. 6×6을 거쳐 9×9 판까지 차근차근 넓혀 가요.',
     '어떤 행이나 열, 상자에 빈칸이 딱 하나 남았다면 그 칸에는 아직 없는 숫자 하나만 들어갈 수 있어요. 이것이 \'마지막 남은 칸\'이에요.',
-    '빈칸이 하나뿐인 줄이나 상자를 찾고, 1부터 9 중에 빠진 숫자를 세어 보세요.',
+    '빈칸이 하나뿐인 줄이나 상자를 찾고, 판에 쓰는 숫자 중 빠진 숫자를 세어 보세요.',
   ], '숫자가 많이 찬 줄부터 살펴보면 빨리 찾을 수 있어요.'),
   2: lesson(2, '숫자 하나가 들어갈 자리가 한 곳뿐이면, 거기가 답이에요', ['hidden-single'], [
     '이번에는 숫자 하나를 정해 놓고 봐요. 예를 들어 숫자 5가 어떤 상자에 아직 없다면, 그 상자 안에서 5가 들어갈 수 있는 칸을 찾아요.',
@@ -44,16 +44,17 @@ export const LESSONS: Record<Level, Lesson> = {
 
 export type GuidedStep = { cell: number; digit: number; text: string; steps: Step[] };
 
-// getHint를 반복해 숫자를 하나씩 확정하며, 처음으로 level 기법이 쓰인 확정까지의 목록을 돌려준다.
+// 판 크기에 맞는 힌트를 반복해 숫자를 하나씩 확정하며, 처음으로 level 기법이 쓰인 확정까지의 목록을 돌려준다.
 export function guidedSteps(puzzle: string, solution: string, level: Level): GuidedStep[] {
-  const grid = parse(puzzle);
-  const sol = parse(solution);
+  const rules = rulesFor(puzzle);
+  const grid = rules.parse(puzzle);
+  const sol = rules.parse(solution);
   const out: GuidedStep[] = [];
   for (;;) {
-    const r = getHint(grid, sol);
+    const r = rules.hint(grid, sol);
     if (r.kind !== 'steps') return out; // 은행 퍼즐이면 오지 않는다
     const { cell, digit } = r.steps.at(-1)!.placement!;
-    const lines = hintText(r, 3).split('\n');
+    const lines = rules.hintText(r, 3).split('\n');
     const text = r.steps.map((s, i) => `[${TECHNIQUE_NAMES[s.technique]}] ${lines[i]}`).join('\n');
     out.push({ cell, digit, text, steps: r.steps });
     grid[cell] = digit;

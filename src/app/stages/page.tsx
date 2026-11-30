@@ -6,7 +6,7 @@ import { Badge, Icon, LoginBanner, Stars, TabBar, TopBar } from '@/components/ui
 import { useAccount } from '@/components/account';
 import type { Level } from '@/engine/types';
 import { LEVEL_TITLES, STAGE_COUNT, stageLevel } from '@/game/bank';
-import { currentStageFor, GUEST_STAGE_LIMIT, isStageOpen, totalStars, type Progress } from '@/game/progress';
+import { currentStageFor, GUEST_STAGE_LIMIT, isLevelOpen, isStageOpen, totalStars, type Progress } from '@/game/progress';
 
 const stages = Array.from({ length: STAGE_COUNT }, (_, i) => i + 1);
 const LEVELS: Level[] = [1, 2, 3, 4, 5, 6];
@@ -15,11 +15,12 @@ function Band({ L, p, signedIn, cur, open, onToggle }: { L: Level; p: Progress; 
   const ns = stages.filter((n) => stageLevel(n) === L);
   const cleared = ns.filter((n) => p.stageStars[n]).length;
   const starSum = ns.reduce((a, n) => a + (p.stageStars[n] ?? 0), 0);
-  const unlearned = !p.learnCleared.includes(L);
+  const unlearned = !isLevelOpen(p, L); // 배우기에서 열린 레벨이면 연습을 다 안 했어도 배지 없음
   const head = (
     <>
       <span className="flex min-w-0 flex-wrap items-center gap-2">
         <b className="text-sm text-plum-800">LV.{ns[0]}–{ns.at(-1)} · {LEVEL_TITLES[L]}</b>
+        {L === 1 && <span className="text-caption text-muted">4×4 → 6×6 → 9×9</span>}
         {unlearned && <Badge tone="danger">안 배운 기법</Badge>}
       </span>
       <span className="flex shrink-0 items-center gap-1 text-caption text-muted">

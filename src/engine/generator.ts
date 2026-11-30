@@ -52,5 +52,6 @@ export function makePuzzle(solution: Grid, maxLevel: Level, rng: () => number): 
   return p;
 }
 
-export type Puzzle = { id: string; puzzle: string; solution: string; level: Level; hardestCount: number; clues: number };
-export type Bank = { version: 1; seed: number; levels: Record<Level, Puzzle[]>; stages: Puzzle[] };
+// size가 없으면 9×9
+export type Puzzle = { id: string; puzzle: string; solution: string; level: Level; hardestCount: number; clues: number; size?: 4 | 6 };
+export type Bank = { version: 2; seed: number; levels: Record<Level, Puzzle[]>; stages: Puzzle[]; mini: { 4: Puzzle[]; 6: Puzzle[] } };

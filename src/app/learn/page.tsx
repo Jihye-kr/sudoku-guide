@@ -53,14 +53,16 @@ export default function LearnPage() {
             const done = p.learnCleared.includes(L);
             const open = isLevelOpen(p, L);
             const isCur = L === cur;
+            const practiceLeft = !done && p.examplesDone.includes(L); // 같이 풀기만 마침
             const right = x > 150;
             const size = isCur ? 70 : 58;
-            const node = `absolute grid place-items-center font-num font-black text-white transition-transform duration-[120ms] active:scale-[0.97] ${
-              isCur ? 'rounded-[20px] bg-plum-800 text-[32px] shadow-[0_6px_0_var(--color-plum-900),0_0_0_5px_var(--color-accent),0_0_0_12px_var(--color-glow)]'
-              : done ? 'rounded-lg bg-brand text-[26px] shadow-node'
+            const node = `absolute grid place-items-center font-num font-black transition-transform duration-[120ms] active:scale-[0.97] ${
+              isCur ? 'rounded-[20px] bg-plum-800 text-[32px] text-white shadow-[0_6px_0_var(--color-plum-900),0_0_0_5px_var(--color-accent),0_0_0_12px_var(--color-glow)]'
+              : done ? 'rounded-lg bg-brand text-[26px] text-white shadow-node'
+              : open ? 'rounded-lg bg-surface text-[26px] text-plum-800 shadow-[0_5px_0_var(--color-cream-200)]'
               : 'rounded-lg bg-sunken text-[26px] text-pink-200 shadow-[0_5px_0_var(--color-cream-200)] outline-2 -outline-offset-2 outline-dashed outline-line'}`;
             const style = { left: x - size / 2, top: y - size / 2, width: size, height: size };
-            const label = `레벨 ${L} ${LESSONS[L].title}, ${done ? '통과' : isCur ? '지금 레벨' : '잠김'}`;
+            const label = `레벨 ${L} ${LESSONS[L].title}, ${done ? '통과' : isCur ? '지금 레벨' : open ? '열림' : '잠김'}${practiceLeft ? ', 연습 남음' : ''}`;
             const badge = (done || !open) && (
               <span className={`absolute -top-2 -right-2 grid h-6 w-6 place-items-center rounded-full shadow-[0_0_0_2.5px_var(--color-bg)] ${done ? 'bg-accent text-plum-800' : 'bg-surface text-muted'}`}>
                 <Icon name={done ? 'check' : 'lock'} size={16} />
@@ -76,7 +78,7 @@ export default function LearnPage() {
                 <div className={`absolute w-[120px] -translate-y-1/2 text-caption text-muted ${right ? 'text-right' : ''}`} style={{ left: right ? x - 158 : x + 44, top: y }}>
                   {isCur && <span className="mb-1 inline-block rounded-full bg-accent px-2 py-0.5 font-bold text-plum-800 shadow-[0_2px_0_var(--color-plum-800)]">지금 여기</span>}
                   <b className={`block text-sm ${open ? 'text-plum-800' : 'text-muted'}`}>{LESSONS[L].title}</b>
-                  {done ? '통과' : isCur ? '' : '잠김'}
+                  {done ? '통과' : practiceLeft ? '연습 남음' : isCur || open ? '' : '잠김'}
                 </div>
               </div>
             );
@@ -120,7 +122,7 @@ export default function LearnPage() {
             </div>
           </div>
           <p className="text-sm leading-relaxed">{LESSONS[peek].summary}</p>
-          <p className="flex items-center gap-2 rounded-lg bg-accent px-3 py-2 text-sm text-plum-800"><Icon name="lock" size={16} />레벨 {peek - 1} &apos;{LESSONS[(peek - 1) as Level].title}&apos; 통과 후 열려요</p>
+          <p className="flex items-center gap-2 rounded-lg bg-accent px-3 py-2 text-sm text-plum-800"><Icon name="lock" size={16} />레벨 {peek - 1} &apos;{LESSONS[(peek - 1) as Level].title}&apos; 같이 풀기를 마치면 열려요</p>
           {cur && <Link href={`/learn/${cur}`} className={btn.primary}>레벨 {cur} 이어서 하기 <Icon name="arrow" size={20} /></Link>}
         </Sheet>
       )}</Presence>

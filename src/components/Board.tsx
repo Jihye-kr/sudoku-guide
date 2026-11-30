@@ -1,4 +1,5 @@
-import { bits, colOf, PEERS, rowOf } from '@/engine/board';
+import { bits } from '@/engine/board';
+import { rulesFor } from '@/game/rules';
 import type { Grid, Step } from '@/engine/types';
 
 export type BoardProps = {
@@ -15,9 +16,13 @@ export type BoardProps = {
   onSelect?: (cell: number) => void;
 };
 
-const range = Array.from({ length: 81 }, (_, i) => i);
+// 판 크기별 숫자·메모 글자 크기(작은 판일수록 칸이 커서 더 크게)
+const DIGIT = { 4: 'text-[clamp(2rem,11vw,3rem)]', 6: 'text-[clamp(1.5rem,8vw,2.25rem)]', 9: 'text-[clamp(1.25rem,6vw,1.75rem)]' } as const;
+const MEMO = { 4: 'text-[clamp(0.9rem,4.5vw,1.25rem)]', 6: 'text-[clamp(0.7rem,3.2vw,1rem)]', 9: 'text-[clamp(0.55rem,2.3vw,0.75rem)]' } as const;
 
 export function Board({ grid, given, wrong, marks, selected = null, area = [], focus = [], target = [], bad = [], struck, onSelect }: BoardProps) {
+  const { size, boxRows, boxCols, peers: PEERS } = rulesFor(grid);
+  const lines = Array.from({ length: size }, (_, i) => i);
   const peers = selected === null ? [] : PEERS[selected];
   const selDigit = selected === null ? 0 : grid[selected];
   // 칸 바탕 우선순위와 색: docs/design-system.md §2 판 색
@@ -32,14 +37,14 @@ export function Board({ grid, given, wrong, marks, selected = null, area = [], f
     : 'bg-surface';
 
   return (
-    <div role="grid" aria-label="스도쿠 판" className="grid w-full grid-cols-9 overflow-hidden rounded-lg border-[3px] border-brand bg-surface select-none">
-      {[0, 1, 2, 3, 4, 5, 6, 7, 8].map((r) => (
+    <div role="grid" aria-label="스도쿠 판" style={{ gridTemplateColumns: `repeat(${size}, minmax(0, 1fr))` }} className="grid w-full overflow-hidden rounded-lg border-[3px] border-brand bg-surface select-none">
+      {lines.map((r) => (
         <div role="row" key={r} className="contents">
-          {range.slice(r * 9, r * 9 + 9).map((c) => {
+          {lines.map((i) => r * size + i).map((c) => {
             const v = grid[c];
-            const col = colOf(c);
-            const edge = `${col % 3 === 2 && col < 8 ? 'border-r-2 border-r-brand' : col < 8 ? 'border-r border-r-pink-200' : ''} ${
-              r % 3 === 2 && r < 8 ? 'border-b-2 border-b-brand' : r < 8 ? 'border-b border-b-pink-200' : ''}`;
+            const col = c % size;
+            const edge = `${col % boxCols === boxCols - 1 && col < size - 1 ? 'border-r-2 border-r-brand' : col < size - 1 ? 'border-r border-r-pink-200' : ''} ${
+              r % boxRows === boxRows - 1 && r < size - 1 ? 'border-b-2 border-b-brand' : r < size - 1 ? 'border-b border-b-pink-200' : ''}`;
             const isWrong = wrong?.(c) ?? false;
             const sel = c === selected;
             const color = given(c) ? `font-black ${sel ? '' : 'text-ink-900'}` : `font-bold ${sel ? '' : isWrong ? 'text-danger' : 'text-brand-strong'}`;
@@ -50,18 +55,18 @@ export function Board({ grid, given, wrong, marks, selected = null, area = [], f
                 key={c}
                 type="button"
                 role="gridcell"
-                aria-label={`${rowOf(c) + 1}행 ${col + 1}열, ${v || '빈칸'}${isWrong ? ', 틀림' : ''}`}
+                aria-label={`${r + 1}행 ${col + 1}열, ${v || '빈칸'}${isWrong ? ', 틀림' : ''}`}
                 aria-selected={c === selected}
                 onClick={() => onSelect?.(c)}
                 disabled={!onSelect}
-                className={`relative flex aspect-square items-center justify-center transition-colors duration-[120ms] font-num text-[clamp(1.25rem,6vw,1.75rem)] leading-none ${edge} ${bg(c)}`}
+                className={`relative flex aspect-square items-center justify-center transition-colors duration-[120ms] font-num ${DIGIT[size]} leading-none ${edge} ${bg(c)}`}
               >
                 {isWrong && <span aria-hidden className="absolute top-0 right-0 border-t-[9px] border-l-[9px] border-t-danger border-l-transparent" />}
                 {v ? (
                   <span key={v} className={`${color} ${isWrong ? 'anim-shake' : 'anim-pop'}`}>{v}</span>
                 ) : small ? (
-                  <span className={`absolute inset-0 grid grid-cols-3 grid-rows-3 p-px font-sans text-[clamp(0.55rem,2.3vw,0.75rem)] leading-none font-medium ${sel ? 'text-white' : 'text-muted'}`}>
-                    {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((d) => (
+                  <span style={{ gridTemplateColumns: `repeat(${boxCols}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${boxRows}, minmax(0, 1fr))` }} className={`absolute inset-0 grid p-px font-sans ${MEMO[size]} leading-none font-medium ${sel ? 'text-white' : 'text-muted'}`}>
+                    {lines.map((i) => i + 1).map((d) => (
                       <span key={d} className={`flex items-center justify-center ${strike & (1 << d) ? 'font-bold text-danger line-through' : ''}`}>
                         {bits(small).includes(d) ? d : ''}
                       </span>

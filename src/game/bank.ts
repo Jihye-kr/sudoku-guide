@@ -1,5 +1,5 @@
 import bankJson from '../../data/bank.json';
-import type { Bank, Puzzle } from '@/engine/generator';
+import { shuffle, type Bank, type Puzzle } from '@/engine/generator';
 import type { Level } from '@/engine/types';
 
 const bank = bankJson as unknown as Bank;
@@ -15,6 +15,16 @@ export function stagePuzzle(n: number): Puzzle {
 }
 
 export const levelPuzzles = (L: Level): Puzzle[] => bank.levels[L];
+
+// 배우기 예제: 레벨 1은 4×4, 그 외는 레벨 묶음의 첫 퍼즐
+export const examplePuzzle = (L: Level): Puzzle => (L === 1 ? bank.mini[4][0] : bank.levels[L][0]);
+
+// 연습 5문제(예제 제외). 레벨 1은 4×4, 4×4, 6×6, 6×6, 9×9 순서로 작은 판부터.
+export function practiceSet(L: Level, rng: () => number): Puzzle[] {
+  const pick = (ps: Puzzle[], n: number) => shuffle(ps.slice(1), rng).slice(0, n);
+  if (L !== 1) return pick(bank.levels[L], 5);
+  return [...pick(bank.mini[4], 2), ...pick(bank.mini[6], 2), ...pick(bank.levels[1], 1)];
+}
 
 export const LEVEL_TITLES: Record<Level, string> = {
   1: '마지막 남은 칸',

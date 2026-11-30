@@ -39,7 +39,7 @@ const cellName = (c: number) => `${rowOf(c) + 1}행 ${colOf(c) + 1}열`;
 const unitName = (u: Unit) =>
   u.kind === 'row' ? `${u.index + 1}행` : u.kind === 'col' ? `${u.index + 1}열` : `${BOX_NAMES[u.index]} 상자`;
 // 받침이 있으면 '을', 없으면 '를'
-const eul = (word: string) => {
+export const eul = (word: string) => {
   const code = word.charCodeAt(word.length - 1) - 0xac00;
   return word + (code >= 0 && code <= 11171 && code % 28 ? '을' : '를');
 };
