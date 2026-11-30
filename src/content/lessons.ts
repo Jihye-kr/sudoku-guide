@@ -1,8 +1,8 @@
-import { parse } from '@/engine/board';
-import { getHint, hintText, TECHNIQUE_NAMES } from '@/engine/hint';
+import { TECHNIQUE_NAMES } from '@/engine/hint';
 import { LEVEL_OF } from '@/engine/solver';
 import type { Level, Step, TechniqueId } from '@/engine/types';
 import { LEVEL_TITLES } from '@/game/bank';
+import { rulesFor } from '@/game/rules';
 
 export type Lesson = { level: Level; title: string; summary: string; techniques: TechniqueId[]; paragraphs: string[]; tip: string };
 
@@ -44,16 +44,17 @@ export const LESSONS: Record<Level, Lesson> = {
 
 export type GuidedStep = { cell: number; digit: number; text: string; steps: Step[] };
 
-// getHint를 반복해 숫자를 하나씩 확정하며, 처음으로 level 기법이 쓰인 확정까지의 목록을 돌려준다.
+// 판 크기에 맞는 힌트를 반복해 숫자를 하나씩 확정하며, 처음으로 level 기법이 쓰인 확정까지의 목록을 돌려준다.
 export function guidedSteps(puzzle: string, solution: string, level: Level): GuidedStep[] {
-  const grid = parse(puzzle);
-  const sol = parse(solution);
+  const rules = rulesFor(puzzle);
+  const grid = rules.parse(puzzle);
+  const sol = rules.parse(solution);
   const out: GuidedStep[] = [];
   for (;;) {
-    const r = getHint(grid, sol);
+    const r = rules.hint(grid, sol);
     if (r.kind !== 'steps') return out; // 은행 퍼즐이면 오지 않는다
     const { cell, digit } = r.steps.at(-1)!.placement!;
-    const lines = hintText(r, 3).split('\n');
+    const lines = rules.hintText(r, 3).split('\n');
     const text = r.steps.map((s, i) => `[${TECHNIQUE_NAMES[s.technique]}] ${lines[i]}`).join('\n');
     out.push({ cell, digit, text, steps: r.steps });
     grid[cell] = digit;
