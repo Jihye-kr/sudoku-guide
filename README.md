@@ -46,7 +46,7 @@ npx tsc --noEmit && npm run lint
 
 ## 배포
 
-Vercel 프로젝트 `sudoku-guide`(GitHub 연결)에 Supabase가 Vercel Marketplace로 붙어 있고, 환경 변수는 통합이 넣는다.
+Vercel 프로젝트 `sudoku-vs`(GitHub 연결)에 Supabase가 Vercel Marketplace로 붙어 있고, 환경 변수는 통합이 넣는다.
 
 - 프로덕션 배포: `vercel deploy --prod` 또는 `main`에 머지
 - Supabase Auth 설정: Site URL `https://sudoku-vs.vercel.app`, Redirect URLs에 `https://sudoku-vs.vercel.app/**`, `https://sudoku-guide.vercel.app/**`, 로컬 `/auth/confirm` 주소
