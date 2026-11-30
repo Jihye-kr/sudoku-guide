@@ -54,11 +54,11 @@ export function Board({ grid, given, wrong, marks, selected = null, area = [], f
                 aria-selected={c === selected}
                 onClick={() => onSelect?.(c)}
                 disabled={!onSelect}
-                className={`relative flex aspect-square items-center justify-center font-num text-[clamp(1.25rem,6vw,1.75rem)] leading-none ${edge} ${bg(c)}`}
+                className={`relative flex aspect-square items-center justify-center transition-colors duration-[120ms] font-num text-[clamp(1.25rem,6vw,1.75rem)] leading-none ${edge} ${bg(c)}`}
               >
                 {isWrong && <span aria-hidden className="absolute top-0 right-0 border-t-[9px] border-l-[9px] border-t-danger border-l-transparent" />}
                 {v ? (
-                  <span className={color}>{v}</span>
+                  <span key={v} className={`${color} ${isWrong ? 'anim-shake' : 'anim-pop'}`}>{v}</span>
                 ) : small ? (
                   <span className={`grid h-full w-full grid-cols-3 grid-rows-3 p-px font-sans text-[clamp(0.55rem,2.3vw,0.75rem)] leading-none font-medium ${sel ? 'text-white' : 'text-muted'}`}>
                     {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((d) => (

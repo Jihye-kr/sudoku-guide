@@ -1,6 +1,6 @@
 'use client';
 
-import Link from 'next/link';
+import Link from '@/components/link';
 import { useState } from 'react';
 import { Badge, Icon, LoginBanner, Stars, TabBar, TopBar } from '@/components/ui';
 import { useAccount } from '@/components/account';

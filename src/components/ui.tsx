@@ -1,7 +1,7 @@
 'use client';
 
 // sudoku vs 공통 UI. 규격은 docs/design-system.md §5.
-import Link from 'next/link';
+import Link from '@/components/link';
 import { useCallback, useEffect, useRef, useState, type InputHTMLAttributes, type ReactNode } from 'react';
 import { useAccount } from '@/components/account';
 
@@ -93,7 +93,7 @@ function UnstableBanner() {
   const { error, profile, refresh } = useAccount();
   if (!error || !profile) return null;
   return (
-    <div role="alert" className="mx-4 mb-2 flex items-center justify-between gap-2 rounded-lg bg-danger-soft px-4 py-2 text-sm text-danger">
+    <div role="alert" className="anim-in mx-4 mb-2 flex items-center justify-between gap-2 rounded-lg bg-danger-soft px-4 py-2 text-sm text-danger">
       <span>연결이 불안정해요</span>
       <button type="button" onClick={() => void refresh()} className="inline-flex h-11 items-center px-2 font-bold underline underline-offset-4">다시 시도</button>
     </div>
@@ -162,7 +162,7 @@ export function TabBar({ active }: { active: '/' | '/learn' | '/stages' }) {
                 <span className={`${cls} text-muted opacity-40`} aria-disabled aria-label={`${t.label}, 준비 중`}>{body}</span>
               ) : (
                 <Link href={t.href} aria-current={active === t.href ? 'page' : undefined}
-                  className={`${cls} ${active === t.href ? 'font-bold text-brand-strong' : 'text-muted'}`}>
+                  className={`${cls} transition-colors duration-[120ms] ${active === t.href ? 'font-bold text-brand-strong' : 'text-muted'}`}>
                   {body}
                 </Link>
               )}
@@ -174,11 +174,29 @@ export function TabBar({ active }: { active: '/' | '/learn' | '/stages' }) {
   );
 }
 
+// 닫힐 때 바로 빼지 않고 마지막 모습을 ms 동안 남겨 사라지는 애니메이션([data-closing], globals.css)을 튼다.
+// 사용: <Presence show={!!x}>{x && <Modal …/>}</Presence> — 닫힌 뒤엔 children 대신 마지막 children을 보여준다.
+export function Presence({ show, children, ms = 140 }: { show: boolean; children: ReactNode; ms?: number }) {
+  const [last, setLast] = useState<ReactNode>(show ? children : null);
+  const [closing, setClosing] = useState(false);
+  if (show && last !== children) setLast(children);
+  if (show && closing) setClosing(false);
+  if (!show && last !== null && !closing) setClosing(true);
+  useEffect(() => {
+    if (!closing) return;
+    const t = setTimeout(() => { setLast(null); setClosing(false); }, ms);
+    return () => clearTimeout(t);
+  }, [closing, ms]);
+  if (!show && last === null) return null;
+  return <div className="contents" data-closing={closing ? '' : undefined} inert={closing}>{show ? children : last}</div>;
+}
+
+
 /* ---------- 작은 부품 ---------- */
 export function Stars({ n, size = 16, className = '' }: { n: number; size?: number; className?: string }) {
   return (
     <span role="img" aria-label={`별 ${n}개`} className={`inline-flex gap-0.5 ${className}`}>
-      {[0, 1, 2].map((i) => <Icon key={i} name="star" size={size} className={i < n ? 'text-brand' : 'text-cream-200'} />)}
+      {[0, 1, 2].map((i) => <Icon key={i} name="star" size={size} className={`transition-colors duration-200 ${i < n ? 'text-brand' : 'text-cream-200'}`} />)}
     </span>
   );
 }
@@ -186,7 +204,7 @@ export function Stars({ n, size = 16, className = '' }: { n: number; size?: numb
 export function ProgressBar({ value, onBrand, className = '' }: { value: number; onBrand?: boolean; className?: string }) {
   return (
     <div className={`h-2 overflow-hidden rounded-full ${onBrand ? 'bg-white/30' : 'bg-sunken'} ${className}`} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(value * 100)}>
-      <div className={`h-full rounded-full ${onBrand ? 'bg-accent' : 'bg-brand'}`} style={{ width: `${value * 100}%` }} />
+      <div className={`h-full origin-left rounded-full transition-transform duration-[320ms] ease-out ${onBrand ? 'bg-accent' : 'bg-brand'}`} style={{ transform: `scaleX(${value})` }} />
     </div>
   );
 }
@@ -202,7 +220,7 @@ export const Badge = ({ children, tone = 'sunken' }: { children: ReactNode; tone
 
 export function Bubble({ title, children, tone = 'surface' }: { title?: ReactNode; children: ReactNode; tone?: 'surface' | 'danger' }) {
   return (
-    <div aria-live="polite" className={`rounded-lg px-4 py-3 text-sm leading-relaxed shadow-float ${tone === 'danger' ? 'bg-danger-soft' : 'bg-surface'}`}>
+    <div aria-live="polite" className={`anim-in rounded-lg px-4 py-3 text-sm leading-relaxed shadow-float ${tone === 'danger' ? 'bg-danger-soft' : 'bg-surface'}`}>
       {title && <div className="mb-0.5 text-caption font-bold text-brand-strong">{title}</div>}
       <div className="whitespace-pre-line">{children}</div>
     </div>
@@ -211,8 +229,8 @@ export function Bubble({ title, children, tone = 'surface' }: { title?: ReactNod
 
 export function Modal({ children, label }: { children: ReactNode; label: string }) {
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-scrim px-6">
-      <div role="dialog" aria-modal aria-label={label} className="flex w-full max-w-[400px] flex-col items-stretch gap-3 rounded-2xl bg-bg p-6 text-center">
+    <div className="anim-fade fixed inset-0 z-40 flex items-center justify-center bg-scrim px-6">
+      <div role="dialog" aria-modal aria-label={label} className="anim-dialog flex w-full max-w-[400px] flex-col items-stretch gap-3 rounded-2xl bg-bg p-6 text-center">
         {children}
       </div>
     </div>
@@ -226,9 +244,9 @@ export function Sheet({ children, label, onClose }: { children: ReactNode; label
     return () => window.removeEventListener('keydown', h);
   }, [onClose]);
   return (
-    <div className="fixed inset-0 z-40 flex flex-col justify-end bg-scrim" onClick={onClose}>
+    <div className="anim-fade fixed inset-0 z-40 flex flex-col justify-end bg-scrim" onClick={onClose}>
       <div role="dialog" aria-modal aria-label={label} onClick={(e) => e.stopPropagation()}
-        className="relative mx-auto flex w-full max-w-[480px] flex-col gap-3 rounded-t-2xl bg-bg px-5 pt-3 pb-[calc(2rem+env(safe-area-inset-bottom))]">
+        className="anim-sheet relative mx-auto flex w-full max-w-[480px] flex-col gap-3 rounded-t-2xl bg-bg px-5 pt-3 pb-[calc(2rem+env(safe-area-inset-bottom))]">
         <div className="mx-auto h-1 w-[38px] rounded-full bg-black/15" />
         <button type="button" onClick={onClose} aria-label="닫기" className="absolute top-2 right-2 grid h-11 w-11 place-items-center rounded-md text-muted active:bg-sunken">
           <Icon name="close" />
@@ -251,7 +269,7 @@ export function useToast(): [ReactNode, (msg: string) => void] {
   useEffect(() => () => clearTimeout(timer.current), []);
   const node = (
     <div aria-live="polite" className="pointer-events-none fixed inset-x-0 top-[38%] z-50 flex justify-center px-4">
-      {msg && <span key={msg.id} className="rounded-full bg-toast px-4 py-2 text-sm text-white">{msg.text}</span>}
+      <Presence show={!!msg}>{msg && <span key={msg.id} className="anim-in rounded-full bg-toast px-4 py-2 text-sm text-white">{msg.text}</span>}</Presence>
     </div>
   );
   return [node, show];
@@ -282,7 +300,7 @@ export function Field({ label, id, msg, tone, ...input }: {
           </button>
         )}
       </div>
-      <p id={`${id}-msg`} aria-live="polite" className={`text-caption empty:hidden ${tone === 'err' ? 'text-danger' : tone === 'ok' ? 'text-success' : 'text-muted'}`}>{msg}</p>
+      <p key={msg ?? ''} id={`${id}-msg`} aria-live="polite" className={`anim-fade text-caption empty:hidden ${tone === 'err' ? 'text-danger' : tone === 'ok' ? 'text-success' : 'text-muted'}`}>{msg}</p>
     </div>
   );
 }

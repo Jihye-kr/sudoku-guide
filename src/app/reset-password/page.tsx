@@ -1,6 +1,6 @@
 'use client';
 
-import Link from 'next/link';
+import Link from '@/components/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useState } from 'react';
 import { updatePassword } from '@/app/auth/actions';
@@ -42,7 +42,7 @@ function ResetForm() {
   return (
     <main className="flex flex-1 flex-col gap-5 px-5 pb-10">
       <h1 className="font-display text-title">새 비밀번호</h1>
-      {fail && <p role="alert" className="rounded-lg bg-danger-soft px-4 py-3 text-sm text-danger">{AUTH_MESSAGES[fail]}</p>}
+      {fail && <p role="alert" className="anim-in rounded-lg bg-danger-soft px-4 py-3 text-sm text-danger">{AUTH_MESSAGES[fail]}</p>}
       <form onSubmit={submit} className="flex flex-col gap-4">
         <Field label="새 비밀번호" id="password" name="password" type="password" autoComplete="new-password" value={pw}
           onChange={(e) => setPw(e.target.value)} onBlur={() => setTouched(true)}
