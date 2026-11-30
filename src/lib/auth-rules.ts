@@ -39,6 +39,8 @@ export function safeNext(next: string | null, fallback = '/'): string {
   if (!next || !next.startsWith('/') || /[\s\x00-\x1f\\]/.test(next)) return fallback;
   try {
     const u = new URL(next, 'http://x.invalid');
-    return u.origin === 'http://x.invalid' ? u.pathname + u.search + u.hash : fallback;
+    const out = u.pathname + u.search + u.hash;
+    // 점 경로(/.//host)가 접히면 //host가 되므로 거른다
+    return u.origin === 'http://x.invalid' && !out.startsWith('//') ? out : fallback;
   } catch { return fallback; }
 }

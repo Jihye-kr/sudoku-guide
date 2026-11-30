@@ -23,3 +23,7 @@ test('safeNext: 같은 사이트 경로만', () => {
   for (const bad of ['//evil.com', '/\\evil.com', '/\t/evil.com', '/\n/evil.com', 'https://evil.com', '%2F%2Fevil.com', null]) expect(safeNext(bad)).toBe('/');
   expect(safeNext(null, '/x')).toBe('/x');
 });
+test('safeNext: 점 경로로 //host가 되는 주소', () => {
+  for (const bad of ['/.//evil.com', '/..//evil.com', '/a/..//evil.com']) expect(safeNext(bad)).toBe('/');
+  expect(safeNext('/a/../me')).toBe('/me');
+});
