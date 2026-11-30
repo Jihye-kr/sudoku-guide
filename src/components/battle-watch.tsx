@@ -37,7 +37,7 @@ export function BattleWatch({ children }: { children: ReactNode }) {
   const path = usePathname();
   const friends = useFriendList();
   const [rows, setRows] = useState<Record<string, BattleRow>>({});
-  const [now, setNow] = useState(() => Date.now());
+  const [, setNow] = useState(() => Date.now()); // 신청 만료·모달 남은 초를 위해 이 컴포넌트만 매초 다시 그린다
   const [busy, setBusy] = useState(false);
   const [toast, show] = useToast();
   const prev = useRef<Record<string, BattleRow>>({});
@@ -81,12 +81,21 @@ export function BattleWatch({ children }: { children: ReactNode }) {
     prev.current = rows;
   }, [rows, uid, path, router]);
 
+  // 부를 때의 시각으로 센다(이 함수가 매초 바뀌면 useBattleWatch를 쓰는 화면이 매초 다시 그려진다).
   // 기기 시계가 서버보다 늦으면 60을 넘을 수 있어 막는다(만료는 서버가 판정)
-  const inviteLeft = useCallback((b: BattleRow) => Math.min(INVITE_MS / 1000, Math.max(0, Math.ceil((Date.parse(b.created_at) + INVITE_MS - now) / 1000))), [now]);
+  const inviteLeft = useCallback((b: BattleRow) => Math.min(INVITE_MS / 1000, Math.max(0, Math.ceil((Date.parse(b.created_at) + INVITE_MS - Date.now()) / 1000))), []);
   const list = Object.values(rows);
   const live = (r: BattleRow) => r.status === 'invited' && inviteLeft(r) > 0;
   const incoming = list.find((r) => r.opponent === uid && live(r)) ?? null;
   const outgoing = list.find((r) => r.challenger === uid && live(r)) ?? null;
+
+  // 수락 소식을 Realtime으로 놓쳐도 자동 이동하도록, 보낸 신청이 살아 있는 동안 3초마다 다시 불러온다
+  const waiting = outgoing?.id;
+  useEffect(() => {
+    if (!waiting) return;
+    const t = setInterval(() => void reload(), 3000);
+    return () => clearInterval(t);
+  }, [waiting, reload]);
   const active = list.find((r) => r.status === 'active') ?? null;
 
   const names = friends.rows;

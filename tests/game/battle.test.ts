@@ -80,3 +80,16 @@ test('결과 화면', () => {
   expect(v(null, 'both_left', 'void')).toEqual({ title: '무효예요', reason: '둘 다 나가서 무효예요', points: 0 });
   expect(v(null, 'no_show', 'void')).toEqual({ title: '무효예요', reason: '상대가 들어오지 않아 무효예요', points: 0 });
 });
+
+test('반복 신청은 too_soon', async () => {
+  const { BATTLE_ERROR_TEXT } = await import('@/game/battle');
+  expect(await challenge(fakeSb({ error: { message: 'too_soon' } }), 'f', 1)).toEqual({ ok: false, error: 'too_soon' });
+  expect(BATTLE_ERROR_TEXT.too_soon).toBe('잠시 뒤에 다시 신청해 주세요');
+});
+
+test('시작하지 않은 대결 문구', async () => {
+  const { closedText } = await import('@/game/battle');
+  expect(closedText('declined')).toBe('상대가 신청을 거절했어요');
+  expect(closedText('cancelled')).toBe('취소된 신청이에요');
+  expect(closedText('expired')).toBe('시간이 지나 사라진 신청이에요');
+});

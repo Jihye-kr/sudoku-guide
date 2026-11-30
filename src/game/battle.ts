@@ -19,7 +19,7 @@ export type PlayResult =
   | { result: 'wrong' | 'locked'; lockUntil: string }
   | { result: 'not_started' | 'over' };
 
-const KNOWN = ['not_found', 'not_friends', 'busy', 'bad_input', 'not_yet'] as const;
+const KNOWN = ['not_found', 'not_friends', 'busy', 'too_soon', 'bad_input', 'not_yet'] as const;
 export type BattleError = (typeof KNOWN)[number] | 'not_signed_in' | 'network';
 type R<T> = Promise<Result<T, (typeof KNOWN)[number]>>;
 
@@ -28,6 +28,7 @@ export const BATTLE_ERROR_TEXT: Record<BattleError, string> = {
   not_found: '이미 끝났거나 없는 대결이에요',
   not_friends: '친구에게만 신청할 수 있어요',
   busy: '나나 친구가 이미 다른 대결 중이에요',
+  too_soon: '잠시 뒤에 다시 신청해 주세요',
   bad_input: '그 칸에는 둘 수 없어요',
   not_yet: '상대 연결을 다시 확인하고 있어요',
   network: '연결이 불안정해요. 다시 시도해 주세요',
@@ -74,6 +75,10 @@ export function secondsLeft(untilIso: string, serverNowIso: string, fetchedAtMs:
   const serverNowMs = Date.parse(serverNowIso) + (nowMs - fetchedAtMs);
   return Math.max(0, Math.ceil((Date.parse(untilIso) - serverNowMs) / 1000));
 }
+
+// 수락되지 않고 끝난 신청
+export const closedText = (status: 'declined' | 'cancelled' | 'expired') =>
+  ({ declined: '상대가 신청을 거절했어요', cancelled: '취소된 신청이에요', expired: '시간이 지나 사라진 신청이에요' })[status];
 
 const REASON: Record<EndReason, [win: string, lose: string]> = {
   solved: ['먼저 다 풀었어요', '상대가 먼저 풀었어요'],

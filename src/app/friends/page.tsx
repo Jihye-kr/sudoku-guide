@@ -4,7 +4,7 @@ import { useState, type FormEvent, type ReactNode } from 'react';
 import { useAccount } from '@/components/account';
 import { useFriendList } from '@/components/friends';
 import { btn, Icon, LoginBanner, TabBar, TopBar, useToast } from '@/components/ui';
-import { cancelRequest, FRIEND_ERROR_TEXT, removeFriend, requestFriend, respondFriend, type FriendRow, type Result } from '@/game/friends';
+import { cancelRequest, FRIEND_ERROR_TEXT, friendErrorText, removeFriend, requestFriend, respondFriend, type FriendRow, type Result } from '@/game/friends';
 
 const small = 'inline-flex h-11 items-center justify-center rounded-md px-3 text-sm font-bold';
 
@@ -37,18 +37,18 @@ export default function FriendsPage() {
 
   if (!ready) return null;
 
-  async function act<T>(p: Promise<Result<T>>, ok: (d: T) => string) {
+  async function act<T>(p: Promise<Result<T>>, ok: (d: T) => string, ctx: 'code' | 'request' = 'request') {
     setBusy(true);
     const r = await p;
     setBusy(false);
-    show(r.ok ? ok(r.data) : FRIEND_ERROR_TEXT[r.error]);
+    show(r.ok ? ok(r.data) : friendErrorText(r.error, ctx));
     setConfirming(null);
     await reload();
     return r.ok;
   }
   async function submit(e: FormEvent) {
     e.preventDefault();
-    if (await act(requestFriend(sb, code), (d) => (d === 'accepted' ? '친구가 됐어요' : '요청을 보냈어요'))) setCode('');
+    if (await act(requestFriend(sb, code), (d) => (d === 'accepted' ? '친구가 됐어요' : '요청을 보냈어요'), 'code')) setCode('');
   }
   async function copy() {
     try { await navigator.clipboard.writeText(profile!.friendCode); show('친구 코드를 복사했어요'); }

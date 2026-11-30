@@ -8,7 +8,7 @@ import { Board } from '@/components/Board';
 import { NumberPad, ToolBar } from '@/components/NumberPad';
 import { BackBar, btn, Modal, ProgressBar, useToast } from '@/components/ui';
 import { parse } from '@/engine/board';
-import { BATTLE_ERROR_TEXT, battlePing, battleState, claimDisconnect, forfeit, play, resultView, secondsLeft, type BattleState } from '@/game/battle';
+import { BATTLE_ERROR_TEXT, closedText, battlePing, battleState, claimDisconnect, forfeit, play, resultView, secondsLeft, type BattleState } from '@/game/battle';
 import { keyCommand } from '@/game/keys';
 import { createClient } from '@/lib/supabase/client';
 
@@ -43,24 +43,26 @@ export default function BattlePage() {
   const status = st?.s.status;
   const live = status === 'active' || status === 'invited';
 
-  // 처음 불러오기 + 신호. 대결이 살아 있는 동안 5초마다 신호를 보내고 상태(상대 신호 시각 포함)를 다시 받는다.
+  const uid = profile?.id;
+  // 처음 불러오기 + 신호. 대결이 살아 있는 동안 5초마다 상태(상대 신호 시각 포함)를 다시 받고, 진행 중이면 신호도 보낸다.
+  // (수락 전 신호는 서버가 무시한다)
   useEffect(() => {
-    if (!profile) return;
+    if (!uid) return;
     void battlePing(sb, id).then(load);
-  }, [sb, id, profile, load]);
+  }, [sb, id, uid, load]);
   useEffect(() => {
     if (!live) return;
-    const t = setInterval(() => void battlePing(sb, id).then(load), PING_MS);
+    const t = setInterval(() => void (status === 'active' ? battlePing(sb, id).then(load) : load()), PING_MS);
     return () => clearInterval(t);
-  }, [sb, id, live, load]);
+  }, [sb, id, live, status, load]);
   // 공개 행이 바뀌면(상대 진행·종료) 바로 다시 받는다
   useEffect(() => {
-    if (!profile) return;
+    if (!uid) return;
     const ch = sb.channel(`battle:${id}`)
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'battles', filter: `id=eq.${id}` }, () => void load())
       .subscribe();
     return () => void sb.removeChannel(ch);
-  }, [sb, id, profile, load]);
+  }, [sb, id, uid, load]);
   useEffect(() => {
     const t = setInterval(() => setNowMs(Date.now()), 250);
     return () => clearInterval(t);
@@ -155,7 +157,8 @@ export default function BattlePage() {
       <>
         <BackBar href="/battle" title={`레벨 ${s.level} 대결`} />
         <main className="flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center">
-          <p>{s.status === 'invited' ? `${s.opp.nickname} 님이 수락하기를 기다리는 중이에요` : '시작하지 않은 대결이에요'}</p>
+          <p>{s.status === 'invited' ? `${s.opp.nickname} 님이 수락하기를 기다리는 중이에요`
+            : s.status === 'declined' || s.status === 'cancelled' || s.status === 'expired' ? closedText(s.status) : '시작하지 않은 대결이에요'}</p>
           <Link href="/battle" className={btn.primary}>로비로</Link>
         </main>
       </>

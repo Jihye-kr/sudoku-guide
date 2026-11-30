@@ -23,6 +23,14 @@ export default function BattleLobby() {
   const [pick, setPick] = useState<{ id: string; nickname: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const uid = profile?.id;
+  // 보낸 신청의 남은 초를 보여줄 때만 매초 다시 그린다
+  const [, tick] = useState(0);
+  const waiting = !!watch.outgoing;
+  useEffect(() => {
+    if (!waiting) return;
+    const t = setInterval(() => tick((n) => n + 1), 1000);
+    return () => clearInterval(t);
+  }, [waiting]);
 
   const loadOnline = useCallback(async () => {
     const r = await onlineFriends(sb);

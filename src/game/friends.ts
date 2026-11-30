@@ -16,6 +16,10 @@ export const FRIEND_ERROR_TEXT: Record<FriendError, string> = {
   network: '연결이 불안정해요. 다시 시도해 주세요',
 };
 
+// 받은·보낸 요청에 대한 not_found는 그 사이 상대가 처리한 경우다
+export const friendErrorText = (e: FriendError, ctx: 'code' | 'request') =>
+  e === 'not_found' && ctx === 'request' ? '이미 처리된 요청이에요' : FRIEND_ERROR_TEXT[e];
+
 const KNOWN = ['not_found', 'self', 'already_friends', 'already_requested'] as const;
 const rpc = <T>(sb: SupabaseClient, fn: string, args?: object) => call<T, (typeof KNOWN)[number]>(sb, fn, KNOWN, args);
 
