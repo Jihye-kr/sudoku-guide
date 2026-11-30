@@ -37,7 +37,7 @@ export function getHint(grid: Grid, solution: Grid): HintResult {
 const BOX_NAMES = ['왼쪽 위', '위', '오른쪽 위', '왼쪽', '가운데', '오른쪽', '왼쪽 아래', '아래', '오른쪽 아래'];
 const cellName = (c: number) => `${rowOf(c) + 1}행 ${colOf(c) + 1}열`;
 const unitName = (u: Unit) =>
-  u.kind === 'row' ? `${u.index + 1}번째 줄` : u.kind === 'col' ? `${u.index + 1}번째 세로줄` : `${BOX_NAMES[u.index]} 상자`;
+  u.kind === 'row' ? `${u.index + 1}행` : u.kind === 'col' ? `${u.index + 1}열` : `${BOX_NAMES[u.index]} 상자`;
 // 받침이 있으면 '을', 없으면 '를'
 const eul = (word: string) => {
   const code = word.charCodeAt(word.length - 1) - 0xac00;

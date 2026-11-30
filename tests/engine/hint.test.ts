@@ -21,7 +21,7 @@ test('확정 단계로 끝난다', () => {
 });
 test('문구', () => {
   const r = getHint(parse(blank(SOLVED, [0])), SOL);
-  expect(hintText(r, 1)).toContain('1번째 줄');
+  expect(hintText(r, 1)).toBe('1행을 보세요.');
   expect(hintText(r, 2)).toContain('마지막 남은 칸');
   expect(hintText(r, 3)).toContain('1행 1열은 5');
   expect(hintText({ kind: 'error', cells: [2] }, 1)).toContain('1행 3열');
