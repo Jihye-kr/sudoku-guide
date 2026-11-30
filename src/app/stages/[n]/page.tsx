@@ -1,12 +1,12 @@
 'use client';
 
-import Link from 'next/link';
+import Link from '@/components/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAccount } from '@/components/account';
 import { Game } from '@/components/Game';
 import { SaveNote, useSave } from '@/components/save';
-import { BackBar, Badge, btn, Chip, Icon, Modal, Stars } from '@/components/ui';
+import { BackBar, Badge, btn, Chip, Icon, Modal, Presence, Stars } from '@/components/ui';
 import type { Level } from '@/engine/types';
 import { LEVEL_TITLES, STAGE_COUNT, stageLevel, stagePuzzle } from '@/game/bank';
 import { sizeOf } from '@/game/rules';
@@ -92,7 +92,7 @@ export default function StagePage() {
         />
       </main>
 
-      {notice !== null && (
+      <Presence show={notice !== null}>{notice !== null && (
         <Modal label="안 배운 기법 안내">
           <span className="self-center"><Badge tone="danger">안 배운 기법</Badge></span>
           <h2 className="font-num text-display font-black text-brand-strong">LV.{n}</h2>
@@ -104,12 +104,12 @@ export default function StagePage() {
           <Link href={`/learn/${notice}`} onClick={seen} className={btn.primary}>배우러 가기 <Icon name="arrow" size={20} /></Link>
           <button type="button" onClick={() => { seen(); setNotice(null); }} className={btn.line}>그냥 도전하기</button>
         </Modal>
-      )}
+      )}</Presence>
 
-      {result && (
-        <div role="dialog" aria-modal aria-label={`LV.${n} 클리어`} className="fixed inset-0 z-40 overflow-y-auto bg-bg">
+      <Presence show={!!result} ms={210}>{result && (
+        <div role="dialog" aria-modal aria-label={`LV.${n} 클리어`} className="anim-result fixed inset-0 z-40 overflow-y-auto bg-bg">
           <div className="mx-auto flex min-h-full max-w-[480px] flex-col items-center gap-3 px-6 pt-20 pb-10 text-center">
-            <Stars n={result.stars} size={52} />
+            <span className="anim-pop [animation-delay:160ms]"><Stars n={result.stars} size={52} /></span>
             <h2 className="font-display text-[34px] leading-tight text-brand-strong">LV.{n} 클리어</h2>
             <p className="text-sm leading-relaxed">{nextTip(result)}</p>
             <div className="flex flex-wrap justify-center gap-2">
@@ -129,7 +129,7 @@ export default function StagePage() {
             <button type="button" onClick={() => { setResult(null); reset(); setAttempt((a) => a + 1); }} className={`${btn.line} w-full`}>다시 하기</button>
           </div>
         </div>
-      )}
+      )}</Presence>
     </>
   );
 }

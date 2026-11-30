@@ -1,6 +1,6 @@
 'use client';
 
-import Link from 'next/link';
+import Link from '@/components/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { createSaver, IDLE, type Save } from '@/game/saver';
@@ -19,7 +19,7 @@ export function SaveNote({ save, retry, label }: { save: Save; retry: () => void
   if (save.status === 'rejected') return <p className="rounded-lg bg-danger-soft px-4 py-3 text-sm text-danger">이 기록은 저장할 수 없어요</p>;
   if (save.status !== 'retry') return null;
   return (
-    <div role="alert" className="flex items-center justify-between gap-3 rounded-lg bg-danger-soft px-4 py-2 text-sm text-danger">
+    <div role="alert" className="anim-in flex items-center justify-between gap-3 rounded-lg bg-danger-soft px-4 py-2 text-sm text-danger">
       <span>기록을 저장하지 못했어요</span>
       <span className="flex items-center gap-1">
         {save.expired && <Link href={`/login?next=${encodeURIComponent(path)}`} className="inline-flex h-11 items-center px-2 font-bold underline underline-offset-4">다시 로그인</Link>}

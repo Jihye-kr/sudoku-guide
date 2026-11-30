@@ -59,13 +59,13 @@ export function Board({ grid, given, wrong, marks, selected = null, area = [], f
                 aria-selected={c === selected}
                 onClick={() => onSelect?.(c)}
                 disabled={!onSelect}
-                className={`relative flex aspect-square items-center justify-center font-num ${DIGIT[size]} leading-none ${edge} ${bg(c)}`}
+                className={`relative flex aspect-square items-center justify-center transition-colors duration-[120ms] font-num ${DIGIT[size]} leading-none ${edge} ${bg(c)}`}
               >
                 {isWrong && <span aria-hidden className="absolute top-0 right-0 border-t-[9px] border-l-[9px] border-t-danger border-l-transparent" />}
                 {v ? (
-                  <span className={color}>{v}</span>
+                  <span key={v} className={`${color} ${isWrong ? 'anim-shake' : 'anim-pop'}`}>{v}</span>
                 ) : small ? (
-                  <span style={{ gridTemplateColumns: `repeat(${boxCols}, minmax(0, 1fr))` }} className={`grid h-full w-full p-px font-sans ${MEMO[size]} leading-none font-medium ${sel ? 'text-white' : 'text-muted'}`}>
+                  <span style={{ gridTemplateColumns: `repeat(${boxCols}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${boxRows}, minmax(0, 1fr))` }} className={`absolute inset-0 grid p-px font-sans ${MEMO[size]} leading-none font-medium ${sel ? 'text-white' : 'text-muted'}`}>
                     {lines.map((i) => i + 1).map((d) => (
                       <span key={d} className={`flex items-center justify-center ${strike & (1 << d) ? 'font-bold text-danger line-through' : ''}`}>
                         {bits(small).includes(d) ? d : ''}

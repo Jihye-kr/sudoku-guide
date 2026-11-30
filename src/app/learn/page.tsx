@@ -1,11 +1,11 @@
 'use client';
 
-import Link from 'next/link';
+import Link from '@/components/link';
 import { useState } from 'react';
 import { LESSONS } from '@/content/lessons';
 import type { Level } from '@/engine/types';
 import { currentLevel, isLevelOpen } from '@/game/progress';
-import { btn, Icon, LoginBanner, Sheet, TabBar, TopBar } from '@/components/ui';
+import { btn, Icon, LoginBanner, Presence, Sheet, TabBar, TopBar } from '@/components/ui';
 import { useAccount } from '@/components/account';
 
 // 아래(레벨 1)에서 위(마스터)로 올라가는 길. 좌표는 와이어프레임 그대로(304×452).
@@ -112,7 +112,7 @@ export default function LearnPage() {
       </div>
       <TabBar active="/learn" />
 
-      {peek && (
+      <Presence show={!!peek}>{peek && (
         <Sheet label={`레벨 ${peek} 미리보기`} onClose={() => setPeek(null)}>
           <div className="flex items-center gap-3">
             <span className="grid h-14 w-14 shrink-0 place-items-center rounded-lg bg-sunken font-num text-[26px] font-black text-pink-200">{peek}</span>
@@ -125,7 +125,7 @@ export default function LearnPage() {
           <p className="flex items-center gap-2 rounded-lg bg-accent px-3 py-2 text-sm text-plum-800"><Icon name="lock" size={16} />레벨 {peek - 1} &apos;{LESSONS[(peek - 1) as Level].title}&apos; 같이 풀기를 마치면 열려요</p>
           {cur && <Link href={`/learn/${cur}`} className={btn.primary}>레벨 {cur} 이어서 하기 <Icon name="arrow" size={20} /></Link>}
         </Sheet>
-      )}
+      )}</Presence>
     </>
   );
 }

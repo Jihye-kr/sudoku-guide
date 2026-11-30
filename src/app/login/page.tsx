@@ -1,6 +1,6 @@
 'use client';
 
-import Link from 'next/link';
+import Link from '@/components/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useState } from 'react';
 import { signIn } from '@/app/auth/actions';
@@ -37,7 +37,7 @@ function LoginForm() {
         <p role="status" className="rounded-lg bg-success-soft px-4 py-3 text-sm text-success">메일 확인 완료! 이제 로그인할 수 있어요.</p>
       )}
       {fail && (
-        <div role="alert" className="flex flex-col gap-3 rounded-lg bg-danger-soft px-4 py-3 text-sm text-danger">
+        <div role="alert" className="anim-in flex flex-col gap-3 rounded-lg bg-danger-soft px-4 py-3 text-sm text-danger">
           <span>{AUTH_MESSAGES[fail]}</span>
           {fail === 'email_not_confirmed' && <div className="flex flex-col gap-2 text-plum-800"><ResendButton email={email} /></div>}
         </div>

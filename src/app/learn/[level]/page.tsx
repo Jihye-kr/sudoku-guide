@@ -1,13 +1,13 @@
 'use client';
 
-import Link from 'next/link';
+import Link from '@/components/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Board, stepMarks } from '@/components/Board';
 import { Game } from '@/components/Game';
 import { useAccount } from '@/components/account';
 import { SaveNote, useSave } from '@/components/save';
-import { BackBar, btn, Chip, Icon, Modal } from '@/components/ui';
+import { BackBar, btn, Chip, Icon, Modal, Presence } from '@/components/ui';
 import { guidedExample, LESSONS } from '@/content/lessons';
 import { applyStep } from '@/engine/board';
 import { mulberry32, type Puzzle } from '@/engine/generator';
@@ -126,13 +126,14 @@ export default function LessonPage() {
             const can = cleared || account.progress.examplesDone.includes(L) || i <= reachedPhase;
             return (
               <button key={i} type="button" disabled={!can} onClick={() => go(i as Phase)} aria-current={phase === i ? 'step' : undefined}
-                className={`min-h-11 flex-1 rounded-sm text-caption ${phase === i ? 'bg-surface font-bold text-plum-800 shadow-card' : 'text-plum-800 disabled:opacity-40'}`}>
+                className={`min-h-11 flex-1 rounded-sm text-caption transition-colors duration-[120ms] ${phase === i ? 'bg-surface font-bold text-plum-800 shadow-card' : 'text-plum-800 disabled:opacity-40'}`}>
                 {t}
               </button>
             );
           })}
         </nav>
 
+        <div key={phase === 2 ? `2-${done}` : phase} className="anim-in flex flex-col gap-3">
         {phase === 0 && (
           <article className="flex flex-col gap-4">
             <h1 className="font-display text-title">{lesson.summary}</h1>
@@ -174,7 +175,7 @@ export default function LessonPage() {
                   <span className="flex items-center gap-2 text-caption text-plum-800">
                     <span>연습 <b>{Math.min(done + 1, PRACTICE)}</b>/{PRACTICE}</span>
                     <span aria-hidden className="flex gap-1">
-                      {Array.from({ length: PRACTICE }, (_, i) => <i key={i} className={`h-1.5 w-3 rounded-full ${i < done ? 'bg-brand' : 'bg-sunken'}`} />)}
+                      {Array.from({ length: PRACTICE }, (_, i) => <i key={i} className={`h-1.5 w-3 rounded-full transition-colors duration-200 ${i < done ? 'bg-brand' : 'bg-sunken'}`} />)}
                     </span>
                   </span>
                 </div>
@@ -182,9 +183,10 @@ export default function LessonPage() {
             />
           );
         })()}
+        </div>
       </main>
 
-      {modal === 'example' && (
+      <Presence show={modal === 'example'}>{modal === 'example' && (
         <Modal label="같이 풀기 완료">
           <span className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-accent text-plum-800"><Icon name="check" size={28} /></span>
           <h2 className="font-display text-display text-brand-strong">잘했어요!</h2>
@@ -193,15 +195,15 @@ export default function LessonPage() {
           <SaveNote save={ex.save} retry={ex.retry} label="같이 풀기" />
           <button type="button" className={btn.primary} onClick={() => go(2)}>연습 시작 <Icon name="arrow" size={20} /></button>
         </Modal>
-      )}
-      {modal === 'next' && (
+      )}</Presence>
+      <Presence show={modal === 'next'}>{modal === 'next' && (
         <Modal label="연습 문제 완료">
           <h2 className="font-display text-display text-brand-strong">연습 {done + 1}/{PRACTICE} 완료</h2>
           <p className="text-sm text-muted">{PRACTICE - done - 1}문제 남았어요</p>
           <button type="button" className={btn.primary} onClick={() => { setDone(done + 1); setModal(null); }}>다음 문제 <Icon name="arrow" size={20} /></button>
         </Modal>
-      )}
-      {modal === 'cleared' && (
+      )}</Presence>
+      <Presence show={modal === 'cleared'}>{modal === 'cleared' && (
         <Modal label="레벨 통과">
           <span className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-accent text-plum-800"><Icon name="party" size={28} /></span>
           <h2 className="font-display text-display text-brand-strong">레벨 {L} 통과!</h2>
@@ -219,7 +221,7 @@ export default function LessonPage() {
           )}
           <Link href="/learn" className="inline-flex min-h-11 items-center justify-center text-sm font-medium text-plum-800 underline underline-offset-4">배우기 지도로</Link>
         </Modal>
-      )}
+      )}</Presence>
     </>
   );
 }

@@ -108,10 +108,10 @@ export function Game({ puzzle, solution, hintLimit, onDone, guide, guideTitle, o
         {...(guide ? { focus: [guide.cell] } : hintMarks(s))}
       />
       {guide ? (
-        <div className="mt-1"><Bubble title={guideTitle}>{guide.text}</Bubble></div>
+        <div key={guide.cell} className="mt-1"><Bubble title={guideTitle}>{guide.text}</Bubble></div>
       ) : (
         <>
-          {hintMsg && <div className="mt-1"><Bubble title={`힌트 ${'①②③'[s.hintStage - 1]}`} tone={hint?.kind === 'error' ? 'danger' : 'surface'}>{hintMsg}</Bubble></div>}
+          {hintMsg && <div key={s.hintStage} className="mt-1"><Bubble title={`힌트 ${'①②③'[s.hintStage - 1]}`} tone={hint?.kind === 'error' ? 'danger' : 'surface'}>{hintMsg}</Bubble></div>}
           <ToolBar
             tools={tools}
             on={{ memo: s.memoMode, auto: s.autoCands }}
