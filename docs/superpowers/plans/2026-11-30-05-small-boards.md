@@ -24,7 +24,8 @@
 - 이미 원격에 적용된 마이그레이션 파일은 고치지 않는다. 바뀐 정답은 새 마이그레이션으로 덮어쓴다.
 - 힌트 문구 모양은 9×9와 같다. 작은 판 상자 이름: 4×4 "왼쪽 위, 오른쪽 위, 왼쪽 아래, 오른쪽 아래" / 6×6 "왼쪽 위, 오른쪽 위, 왼쪽 가운데, 오른쪽 가운데, 왼쪽 아래, 오른쪽 아래".
 - 화면은 `docs/design-system.md`를 따른다(토큰만, 이모지 금지, 44px).
-- 배우기 잠금(사용자 요청 2026-11-30): ② 같이 풀기를 마치면 다음 레벨이 열린다. 연습 5문제 통과는 그대로 "통과 ✓"와 첫 통과 +10점의 조건이다. 같이 풀기를 마친 레벨은 스테이지의 "안 배운 기법" 안내 대상에서도 빠진다. (설계자 제안 — 사용자 확인 대기)
+- 배우기 잠금(사용자 요청 2026-11-30): ② 같이 풀기를 마치면 다음 레벨이 열린다. 연습 5문제 통과는 그대로 "통과 ✓"와 첫 통과 +10점의 조건이다. (승점 기준은 설계자 제안 — 사용자 확인 대기)
+- 스테이지 안내(사용자 요청 2026-11-30): 스테이지 구간에 해당하는 배우기 레벨이 **열려 있으면**(`isLevelOpen`) 연습을 마치지 않았어도 "안 배운 기법" 배지와 "배우러 가기" 안내 모달을 보이지 않는다. 레벨 1은 늘 열려 있으므로 LV.1–10에는 안내가 없다.
 
 ## Review Focus
 
@@ -291,7 +292,8 @@ test('practiceSet(1)은 4,4,6,6,9 순서', () => expect(practiceSet(1, mulberry3
   export type Progress = { learnCleared: Level[]; examplesDone: Level[]; stageStars: Record<number, 1 | 2 | 3>; noticesSeen: Level[] };
   export const recordExample: (p: Progress, L: Level) => Progress;
   export const isLevelOpen = (p: Progress, L: Level) => L === 1 || p.learnCleared.includes(L - 1) || p.examplesDone.includes(L - 1);
-  // noticeFor: L이 learnCleared나 examplesDone에 있으면 null
+  // noticeFor(p, n): isLevelOpen(p, stageLevel(n))이면 null, 아니면 지금처럼 그 레벨을 안내 대상으로(본 적 있으면 null)
+  // 스테이지 지도 "안 배운 기법" 배지: !isLevelOpen(p, L)일 때만
   // loadProgress: examplesDone도 필드별 검증(없으면 [])
   // account.ts
   export async function submitExample(sb, L: Level): Promise<SubmitResult>;   // rpc('mark_example', { p_level })
@@ -308,7 +310,10 @@ test('같이 풀기로 다음 레벨만 열린다', () => {
   const p = recordExample(EMPTY, 1);
   expect(isLevelOpen(p, 2)).toBe(true); expect(isLevelOpen(p, 3)).toBe(false);
   expect(p.learnCleared).toEqual([]);
-  expect(noticeFor(recordExample(EMPTY, 3), 26)).toBeNull();
+  expect(noticeFor(EMPTY, 5)).toBeNull();                       // 레벨 1은 늘 열림 → LV.1–10 안내 없음
+  expect(noticeFor(EMPTY, 26)).toBe(3);                        // 레벨 3 잠김 → 안내
+  expect(noticeFor(recordExample(EMPTY, 2), 26)).toBeNull();   // 레벨 2 같이 풀기 → 레벨 3 열림 → 안내 없음
+  expect(noticeFor(recordExample(EMPTY, 1), 26)).toBe(3);      // 레벨 2만 열림 → LV.26(레벨 3)은 안내
 });
 test('저장값에 examplesDone이 없거나 깨져도 빈 배열', () =>
   expect(loadProgress({ getItem: () => '{"examplesDone":"x"}' }).examplesDone).toEqual([]));
@@ -317,7 +322,7 @@ test('submitExample은 mark_example을 부른다', async () => { /* 기록된 rp
 ```
 pgTAP `example_clears.test.sql`: `mark_example(1)` → points 그대로, 행 생김 / `mark_example(3)`(2를 안 함) → `locked` / `mark_example(1)` 뒤 `submit_level(2, …정답 5개)` → +10(잠금 통과) / 클라이언트 직접 insert → 42501 / 다른 사용자 행 안 보임.
 
-- [ ] **Step 2: 실패 확인** → FAIL · **Step 3: 구현** — 배우기 레벨 화면은 같이 풀기 완료 모달이 뜰 때 `markExample(L)`을 부르고, 연습 탭은 같이 풀기를 마친 뒤 언제든 이어서 할 수 있다. 배우기 지도: 같이 풀기만 마친 레벨은 "연습 남음" 보조 글, 통과는 지금처럼 ✓. 홈 카드의 "레벨 n 배우는 중"은 열린 레벨 중 통과하지 않은 가장 낮은 레벨. 스펙 5.2의 "5개를 다 풀면 다음 레벨이 열린다"를 "같이 풀기를 마치면 다음 레벨이 열리고, 연습 5개를 다 풀면 통과(+10)"로 고친다.
+- [ ] **Step 2: 실패 확인** → FAIL · **Step 3: 구현** — 배우기 레벨 화면은 같이 풀기 완료 모달이 뜰 때 `markExample(L)`을 부르고, 연습 탭은 같이 풀기를 마친 뒤 언제든 이어서 할 수 있다. 스테이지 지도와 스테이지 플레이의 안내는 위 noticeFor/배지 규칙을 따른다. 배우기 지도: 같이 풀기만 마친 레벨은 "연습 남음" 보조 글, 통과는 지금처럼 ✓. 홈 카드의 "레벨 n 배우는 중"은 열린 레벨 중 통과하지 않은 가장 낮은 레벨. 스펙 5.2의 "5개를 다 풀면 다음 레벨이 열린다"를 "같이 풀기를 마치면 다음 레벨이 열리고, 연습 5개를 다 풀면 통과(+10)"로 고친다.
 - [ ] **Step 4: 통과 확인** — `npm test`, `npm run db:test`, `npx tsc --noEmit` → PASS. 브라우저: 레벨 1 설명 → 같이 풀기 완료 → 지도에서 레벨 2 열림(레벨 1은 ✓ 없음, "연습 남음") → 새로고침해도 유지(비로그인·로그인 모두).
 - [ ] **Step 5: 커밋** — `feat: 같이 풀기를 마치면 다음 레벨 열기`
 
