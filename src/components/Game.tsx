@@ -1,12 +1,13 @@
 'use client';
 
-import { useEffect, useReducer, useRef, useState } from 'react';
+import { useEffect, useReducer, useRef, type ReactNode } from 'react';
 import { computeCandidates } from '@/engine/board';
 import { keyCommand } from '@/game/keys';
 import { canHint, initGame, isGiven, isWrong, reducer, stars, type Action, type GameState } from '@/game/state';
 import { Board, stepMarks } from './Board';
-import { HintPanel } from './HintPanel';
-import { NumberPad } from './NumberPad';
+import { NumberPad, ToolBar, type ToolId } from './NumberPad';
+import { Bubble, useToast } from './ui';
+import { hintText } from '@/engine/hint';
 
 export type Guide = { cell: number; digit: number; text: string };
 type GameProps = {
@@ -15,7 +16,11 @@ type GameProps = {
   hintLimit: number | null;
   onDone?: (r: { stars: 1 | 2 | 3; mistakes: number; hintsUsed: number }) => void;
   guide?: Guide | null; // 예제 모드: 이 칸·숫자만 받는다
+  guideTitle?: string;
   onGuideDone?: () => void;
+  tools?: ToolId[];
+  status?: (r: { mistakes: number; hintsUsed: number }) => ReactNode; // 판 위 상태 줄
+  footnote?: (r: { hintsLeft: number | null }) => ReactNode; // 도구 아래 안내 한 줄
 };
 
 // 힌트 단계에 따라 판에 칠할 칸을 고른다.
@@ -26,9 +31,13 @@ function hintMarks(s: GameState) {
   return h.kind === 'steps' ? stepMarks(h.steps, s.hintStage) : {};
 }
 
-export function Game({ puzzle, solution, hintLimit, onDone, guide, onGuideDone }: GameProps) {
+const ALL_TOOLS: ToolId[] = ['hint', 'auto', 'memo', 'erase', 'undo'];
+const NUDGE = '여기가 아니에요 · 노란 칸을 눌러 주세요';
+
+export function Game({ puzzle, solution, hintLimit, onDone, guide, guideTitle, onGuideDone, tools = ALL_TOOLS, status, footnote }: GameProps) {
   const [s, dispatch] = useReducer(reducer, null, () => initGame(puzzle, solution, hintLimit));
-  const [nudge, setNudge] = useState(false);
+  const [toast, showToast] = useToast();
+  const nudge = () => showToast(NUDGE);
 
   const doneRef = useRef(false);
   useEffect(() => {
@@ -39,20 +48,19 @@ export function Game({ puzzle, solution, hintLimit, onDone, guide, onGuideDone }
   }, [s, onDone]);
 
   const select = (cell: number) => {
-    if (guide && cell !== guide.cell) return setNudge(true);
-    setNudge(false);
+    if (guide && cell !== guide.cell) return nudge();
     dispatch({ type: 'select', cell });
   };
   const input = (digit: number) => {
     if (guide) {
-      if (s.selected !== guide.cell || digit !== guide.digit) return setNudge(true);
+      if (s.selected !== guide.cell) return nudge();
+      if (digit !== guide.digit) return showToast('다시 세어 볼까요?');
       dispatch({ type: 'input', digit });
-      setNudge(false);
       return onGuideDone?.();
     }
     dispatch({ type: 'input', digit });
   };
-  const act = (a: Action) => (guide ? setNudge(true) : dispatch(a));
+  const act = (a: Action) => (guide ? nudge() : dispatch(a));
 
   // 키보드: 최신 핸들러를 ref로 들고 있다가 부른다.
   const keys = useRef<(e: KeyboardEvent) => void>(() => {});
@@ -80,10 +88,17 @@ export function Game({ puzzle, solution, hintLimit, onDone, guide, onGuideDone }
   }, []);
 
   const marks = s.autoCands ? computeCandidates(s.grid) : s.notes;
-  const left = s.hintLimit === null ? null : s.hintLimit - s.hintsUsed;
+  const hintsLeft = s.hintLimit === null ? null : s.hintLimit - s.hintsUsed;
+  const left = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((d) => 9 - s.grid.filter((v, i) => v === d && s.solution[i] === d).length);
+  const hint = s.hint && s.hintStage > 0 ? s.hint : null;
+  const hintMsg = !hint ? null : hint.kind === 'unavailable' ? '지금은 힌트를 줄 수 없어요.' : hintText(hint, s.hintStage as 1 | 2 | 3);
+  const onTool = (t: ToolId) =>
+    dispatch({ type: ({ hint: 'hint', auto: 'toggleAuto', memo: 'toggleMemo', erase: 'erase', undo: 'undo' } as const)[t] });
 
   return (
-    <div className="flex w-full flex-col items-center gap-3">
+    <div className="flex w-full flex-col gap-2">
+      {toast}
+      {status?.({ mistakes: s.mistakes, hintsUsed: s.hintsUsed })}
       <Board
         grid={s.grid}
         given={(c) => isGiven(s, c)}
@@ -94,25 +109,21 @@ export function Game({ puzzle, solution, hintLimit, onDone, guide, onGuideDone }
         {...(guide ? { focus: [guide.cell] } : hintMarks(s))}
       />
       {guide ? (
-        <p className="w-full max-w-[28rem] rounded-lg bg-amber-50 p-3 text-sm leading-relaxed" aria-live="polite">
-          {nudge ? <span className="font-medium text-red-600">여기가 아니에요. 노란 칸을 보세요.</span> : guide.text}
-        </p>
+        <div className="mt-1"><Bubble title={guideTitle}>{guide.text}</Bubble></div>
       ) : (
-        <p className="w-full max-w-[28rem] text-right text-xs text-slate-500">오답 {s.mistakes}</p>
+        <>
+          {hintMsg && <div className="mt-1"><Bubble title={`힌트 ${'①②③'[s.hintStage - 1]}`} tone={hint?.kind === 'error' ? 'danger' : 'surface'}>{hintMsg}</Bubble></div>}
+          <ToolBar
+            tools={tools}
+            on={{ memo: s.memoMode, auto: s.autoCands }}
+            disabled={{ hint: !canHint(s), erase: s.done, undo: s.done || !s.history.length, memo: s.done }}
+            badge={hintsLeft}
+            onTool={onTool}
+          />
+          {footnote?.({ hintsLeft })}
+        </>
       )}
-      <NumberPad
-        disabled={s.done}
-        onDigit={input}
-        onErase={() => act({ type: 'erase' })}
-        onUndo={() => act({ type: 'undo' })}
-        memoMode={s.memoMode}
-        onMemo={() => act({ type: 'toggleMemo' })}
-        autoCands={s.autoCands}
-        onAuto={() => dispatch({ type: 'toggleAuto' })}
-      />
-      {!guide && !s.done && (
-        <HintPanel hint={s.hint} stage={s.hintStage} left={left} enabled={canHint(s)} onHint={() => dispatch({ type: 'hint' })} />
-      )}
+      <NumberPad left={left} onDigit={input} disabled={s.done} />
     </div>
   );
 }

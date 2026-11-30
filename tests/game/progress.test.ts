@@ -52,3 +52,11 @@ test('기본 저장소가 막히면 이번 접속 동안은 메모리에 남긴�
   saveProgress(p);
   expect(loadProgress()).toEqual(p);
 });
+test('지금 레벨·스테이지·별 합계', async () => {
+  const { currentLevel, currentStage, totalStars } = await import('@/game/progress');
+  expect(currentLevel(EMPTY)).toBe(1);
+  expect(currentLevel({ ...EMPTY, learnCleared: [1, 2, 3, 4, 5, 6] })).toBeNull();
+  const p = recordStage(recordStage(EMPTY, 1, 3), 2, 2);
+  expect(currentStage(p)).toBe(3);
+  expect(totalStars(p)).toBe(5);
+});

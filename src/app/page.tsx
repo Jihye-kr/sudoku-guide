@@ -1,26 +1,68 @@
-import Link from 'next/link';
+'use client';
 
-const card = 'block rounded-2xl border border-slate-200 bg-white p-5 shadow-sm';
+import Link from 'next/link';
+import type { ReactNode } from 'react';
+import { Icon, ProgressBar, TabBar, TopBar, useProgress, type IconName } from '@/components/ui';
+import { LEVEL_TITLES, STAGE_COUNT } from '@/game/bank';
+import { currentLevel, currentStage, totalStars } from '@/game/progress';
+
+type CardProps = { href?: string; icon: IconName; title: string; desc: string; progress?: number; foot?: ReactNode; tone: 'brand' | 'surface' | 'off' };
+
+function HomeCard({ href, icon, title, desc, progress, foot, tone }: CardProps) {
+  const t = {
+    brand: { card: 'bg-primary text-white', icon: 'bg-white/20 text-white', desc: 'text-white' },
+    surface: { card: 'bg-surface shadow-card', icon: 'bg-sunken text-brand-strong', desc: 'text-muted' },
+    off: { card: 'bg-sunken', icon: 'bg-surface text-muted', desc: 'text-muted' },
+  }[tone];
+  const body = (
+    <>
+      <span className={`mb-1 grid h-11 w-11 place-items-center rounded-full ${t.icon}`}><Icon name={icon} size={24} /></span>
+      <span className={`text-lg font-bold ${tone === 'surface' ? 'text-plum-800' : ''}`}>{title}</span>
+      <span className={`text-sm ${t.desc}`}>{desc}</span>
+      {progress !== undefined && (
+        <ProgressBar value={progress} onBrand={tone === 'brand'} className="mt-2 w-full" />
+      )}
+      {foot && <span className={`mt-1 text-caption ${t.desc}`}>{foot}</span>}
+    </>
+  );
+  const cls = `flex flex-col items-center justify-center gap-1 rounded-xl px-5 py-5 text-center ${t.card}`;
+  return href ? (
+    <Link href={href} className={`${cls} transition-transform duration-[120ms] active:scale-[0.98]`}>{body}</Link>
+  ) : (
+    <div className={cls} aria-disabled>{body}</div>
+  );
+}
 
 export default function Home() {
+  const p = useProgress();
+  if (!p) return null;
+  const L = currentLevel(p);
+  const n = currentStage(p);
+  const cleared = Object.keys(p.stageStars).length;
+
   return (
     <>
-      <header className="py-6">
-        <h1 className="text-3xl font-bold text-indigo-900">스도쿠 길잡이</h1>
-        <p className="mt-2 text-slate-600">정답 대신, 푸는 방법을 알려드려요.</p>
-      </header>
-      <Link href="/learn" className={`${card} active:bg-slate-50`}>
-        <h2 className="text-xl font-bold">배우기</h2>
-        <p className="mt-1 text-sm text-slate-600">기법 6가지를 하나씩 익혀요.</p>
-      </Link>
-      <Link href="/stages" className={`${card} active:bg-slate-50`}>
-        <h2 className="text-xl font-bold">스테이지</h2>
-        <p className="mt-1 text-sm text-slate-600">LV.1부터 LV.100까지 차례로 깨요.</p>
-      </Link>
-      <div className={`${card} opacity-50`} aria-disabled>
-        <h2 className="text-xl font-bold">친구 대결</h2>
-        <p className="mt-1 text-sm text-slate-600">준비 중이에요.</p>
-      </div>
+      <TopBar />
+      <main className="flex flex-1 flex-col gap-3 px-4 pb-24">
+        <div className="my-2 flex flex-col items-center gap-1 text-center">
+          <h1 className="font-display text-title">오늘은 어떤 걸 풀어볼까요?</h1>
+          <p className="text-sm text-muted">기법을 배우고, 스테이지로 실력을 확인해요</p>
+        </div>
+        <HomeCard
+          tone="brand" href={L ? `/learn/${L}` : '/learn'} icon="learn" title="배우기"
+          desc="사람이 실제로 쓰는 풀이 기법 6가지"
+          progress={p.learnCleared.length / 6}
+          foot={L ? `레벨 ${L} · ${LEVEL_TITLES[L]} 배우는 중` : '모든 기법을 배웠어요'}
+        />
+        <HomeCard
+          tone="surface" href={n ? `/stages/${n}` : '/stages'} icon="stage" title="스테이지"
+          desc="LV.1부터 100까지 하나씩 깨 나가요"
+          progress={cleared / STAGE_COUNT}
+          foot={<>{n ? `LV.${n} 도전 중` : '모두 깼어요'} · <Icon name="star" size={16} className="text-brand" /> {totalStars(p)}</>}
+        />
+        <HomeCard tone="off" icon="bolt" title="친구 대결" desc="곧 열려요" />
+      </main>
+      <TabBar active="/" />
     </>
   );
 }

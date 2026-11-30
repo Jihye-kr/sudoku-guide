@@ -5,6 +5,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import { Board, stepMarks } from '@/components/Board';
 import { Game } from '@/components/Game';
+import { BackBar, btn, Chip, Icon, Modal } from '@/components/ui';
 import { guidedExample, LESSONS } from '@/content/lessons';
 import { applyStep, computeCandidates, parse } from '@/engine/board';
 import { mulberry32, shuffle } from '@/engine/generator';
@@ -14,7 +15,12 @@ import { levelPuzzles } from '@/game/bank';
 import { isLevelOpen, loadProgress, recordLevel, saveProgress } from '@/game/progress';
 
 const PRACTICE = 5;
-type Phase = 'intro' | 'example' | 'ready' | 'practice' | 'cleared';
+type Phase = 0 | 1 | 2; // ① 설명 ② 같이 풀기 ③ 연습
+// 마지막 글자에 받침이 있으면 '이', 없으면 '가'
+const iGa = (word: string) => {
+  const code = word.charCodeAt(word.length - 1) - 0xac00;
+  return code >= 0 && code <= 11171 && code % 28 ? '이' : '가';
+};
 
 // 예제에서 이 레벨 기법이 처음 쓰이는 순간을 그림으로 보여준다.
 function Figure({ level }: { level: Level }) {
@@ -31,10 +37,12 @@ function Figure({ level }: { level: Level }) {
     return { grid, given: parse(p.puzzle), cands, marks: stepMarks(last.slice(from), 3) };
   }, [level]);
   return (
-    <div className="mx-auto w-full max-w-[20rem]">
-      <Board grid={fig.grid} given={(c) => fig.given[c] !== 0} marks={level >= 3 ? fig.cands : undefined} {...fig.marks} />
-      <p className="mt-1 text-center text-xs text-slate-500">노란 칸이 근거, 초록 칸이 답, 빨간 줄은 지울 후보예요.</p>
-    </div>
+    <figure className="flex flex-col items-center gap-2 rounded-xl bg-surface p-4 shadow-card">
+      <div className="w-full max-w-[280px]">
+        <Board grid={fig.grid} given={(c) => fig.given[c] !== 0} marks={level >= 3 ? fig.cands : undefined} {...fig.marks} />
+      </div>
+      <figcaption className="text-center text-caption text-muted">노란 칸이 근거, 초록 칸이 답, 빨간 줄은 지울 후보예요</figcaption>
+    </figure>
   );
 }
 
@@ -43,18 +51,25 @@ export default function LessonPage() {
   const router = useRouter();
   const valid = [1, 2, 3, 4, 5, 6].includes(L);
   const [ready, setReady] = useState(false);
-  const [phase, setPhase] = useState<Phase>('intro');
+  const [cleared, setCleared] = useState(false); // 이미 통과한 레벨이면 탭을 자유롭게 오간다
+  const [phase, setPhase] = useState<Phase>(0);
+  const [reachedPhase, setReachedPhase] = useState<Phase>(0);
   const [step, setStep] = useState(0);
   const [order, setOrder] = useState<number[]>([]);
   const [done, setDone] = useState(0);
+  const [modal, setModal] = useState<'example' | 'next' | 'cleared' | null>(null);
 
   useEffect(() => {
-    if (!valid || !isLevelOpen(loadProgress(), L)) return router.replace('/learn');
+    const p = loadProgress();
+    if (!valid || !isLevelOpen(p, L)) return router.replace('/learn');
     // 연습 문제 순서는 클라이언트에서만 섞는다(서버 렌더와 어긋나지 않게).
     setOrder(shuffle(levelPuzzles(L).slice(1).map((_, i) => i + 1), mulberry32(Date.now())).slice(0, PRACTICE));
-    setPhase('intro');
+    setCleared(p.learnCleared.includes(L));
+    setPhase(0);
+    setReachedPhase(0);
     setStep(0);
     setDone(0);
+    setModal(null);
     setReady(true);
   }, [L, valid, router]);
 
@@ -66,76 +81,114 @@ export default function LessonPage() {
 
   if (!ready || !example) return null;
   const lesson = LESSONS[L];
-  const btn = 'rounded-lg bg-indigo-700 px-4 py-3 text-center font-medium text-white active:bg-indigo-800';
-
+  const go = (ph: Phase) => {
+    setPhase(ph);
+    if (ph > reachedPhase) setReachedPhase(ph);
+    setModal(null);
+  };
   const solved = () => {
     const n = done + 1;
-    setDone(n);
     if (n === PRACTICE) {
       saveProgress(recordLevel(loadProgress(), L));
-      setPhase('cleared');
-    }
+      setCleared(true);
+      setModal('cleared');
+    } else setModal('next');
   };
+  const tabs = ['① 설명', `② 같이 풀기${phase === 1 ? ` ${step + 1}/${example.steps.length}` : ''}`, `③ 연습 ${done}/${PRACTICE}`];
 
   return (
     <>
-      <header className="flex items-center justify-between">
-        <Link href="/learn" className="text-sm text-slate-600">← 배우기</Link>
-        <h1 className="text-lg font-bold">레벨 {L} · {lesson.title}</h1>
-        <span className="w-10 text-right text-sm text-slate-500">{phase === 'practice' ? `${done + 1}/${PRACTICE}` : ''}</span>
-      </header>
+      <BackBar href="/learn" title={`레벨 ${L} · ${lesson.title}`} />
+      <main className="flex flex-1 flex-col gap-3 px-4 pb-6">
+        <nav aria-label="레벨 단계" className="flex rounded-md bg-sunken p-1">
+          {tabs.map((t, i) => {
+            const can = cleared || i <= reachedPhase;
+            return (
+              <button key={i} type="button" disabled={!can} onClick={() => go(i as Phase)} aria-current={phase === i ? 'step' : undefined}
+                className={`min-h-11 flex-1 rounded-sm text-caption ${phase === i ? 'bg-surface font-bold text-plum-800 shadow-card' : 'text-plum-800 disabled:opacity-40'}`}>
+                {t}
+              </button>
+            );
+          })}
+        </nav>
 
-      {phase === 'intro' && (
-        <article className="flex flex-col gap-4">
-          {lesson.paragraphs.map((t) => <p key={t} className="leading-relaxed">{t}</p>)}
-          <Figure level={L} />
-          <p className="rounded-lg bg-indigo-50 p-3 text-sm text-indigo-900">💡 {lesson.tip}</p>
-          <button type="button" className={btn} onClick={() => setPhase('example')}>같이 풀어보기 →</button>
-        </article>
-      )}
+        {phase === 0 && (
+          <article className="flex flex-col gap-4">
+            <h1 className="font-display text-title">{lesson.summary}</h1>
+            <Figure level={L} />
+            {lesson.paragraphs.map((t) => <p key={t} className="text-base leading-relaxed">{t}</p>)}
+            <p className="flex gap-2 rounded-lg bg-accent p-3 text-sm text-plum-800"><Icon name="tip" size={20} />{lesson.tip}</p>
+            <button type="button" className={btn.primary} onClick={() => go(1)}>같이 풀어보기 <Icon name="arrow" size={20} /></button>
+          </article>
+        )}
 
-      {phase === 'example' && (
-        <>
-          <p className="text-sm text-slate-600">노란 칸을 누르고 알맞은 숫자를 넣어 보세요. ({step + 1}/{example.steps.length})</p>
+        {phase === 1 && (
           <Game
             puzzle={example.start}
             solution={example.solution}
             hintLimit={null}
             guide={example.steps[step]}
-            onGuideDone={() => (step + 1 < example.steps.length ? setStep(step + 1) : setPhase('ready'))}
+            guideTitle={`${step + 1} / ${example.steps.length} · 노란 칸에 알맞은 숫자를 넣어 보세요`}
+            onGuideDone={() => (step + 1 < example.steps.length ? setStep(step + 1) : setModal('example'))}
           />
-        </>
+        )}
+
+        {phase === 2 && (() => {
+          const p = levelPuzzles(L)[order[Math.min(done, PRACTICE - 1)]];
+          return (
+            <Game
+              key={`${p.id}-${done}`}
+              puzzle={p.puzzle}
+              solution={p.solution}
+              hintLimit={null}
+              onDone={solved}
+              status={() => (
+                <div className="flex items-center justify-between gap-2">
+                  <Chip>레벨 {L} · {lesson.title}</Chip>
+                  <span className="flex items-center gap-2 text-caption text-plum-800">
+                    <span>연습 <b>{Math.min(done + 1, PRACTICE)}</b>/{PRACTICE}</span>
+                    <span aria-hidden className="flex gap-1">
+                      {Array.from({ length: PRACTICE }, (_, i) => <i key={i} className={`h-1.5 w-3 rounded-full ${i < done ? 'bg-brand' : 'bg-sunken'}`} />)}
+                    </span>
+                  </span>
+                </div>
+              )}
+            />
+          );
+        })()}
+      </main>
+
+      {modal === 'example' && (
+        <Modal label="같이 풀기 완료">
+          <span className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-accent text-plum-800"><Icon name="check" size={28} /></span>
+          <h2 className="font-display text-display text-brand-strong">잘했어요!</h2>
+          <p className="text-sm leading-relaxed">이제 직접 풀어볼까요? 연습 문제 {PRACTICE}개를 풀면 이 레벨을 통과해요. 막히면 힌트를 마음껏 써도 돼요.</p>
+          <button type="button" className={btn.primary} onClick={() => go(2)}>연습 시작 <Icon name="arrow" size={20} /></button>
+        </Modal>
       )}
-
-      {phase === 'ready' && (
-        <section className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-5">
-          <p className="text-lg font-bold">잘했어요!</p>
-          <p>이제 직접 풀어볼까요? 연습 문제 {PRACTICE}개를 풀면 이 레벨을 통과해요. 막히면 힌트를 마음껏 써도 돼요.</p>
-          <button type="button" className={btn} onClick={() => setPhase('practice')}>연습 시작 →</button>
-        </section>
+      {modal === 'next' && (
+        <Modal label="연습 문제 완료">
+          <h2 className="font-display text-display text-brand-strong">연습 {done + 1}/{PRACTICE} 완료</h2>
+          <p className="text-sm text-muted">{PRACTICE - done - 1}문제 남았어요</p>
+          <button type="button" className={btn.primary} onClick={() => { setDone(done + 1); setModal(null); }}>다음 문제 <Icon name="arrow" size={20} /></button>
+        </Modal>
       )}
-
-      {phase === 'practice' && (() => {
-        const p = levelPuzzles(L)[order[done]];
-        return (
-          <>
-            <p className="text-sm text-slate-600">연습 {done + 1}/{PRACTICE}</p>
-            <Game key={p.id} puzzle={p.puzzle} solution={p.solution} hintLimit={null} onDone={solved} />
-          </>
-        );
-      })()}
-
-      {phase === 'cleared' && (
-        <section className="flex flex-col gap-4 rounded-2xl border border-emerald-200 bg-emerald-50 p-5 text-center" aria-live="polite">
-          <p className="text-2xl">🎉</p>
-          <p className="text-lg font-bold">{L === 6 ? '모든 기법을 배웠어요!' : `레벨 ${L + 1}${L + 1 === 3 || L + 1 === 6 ? '이' : '가'} 열렸어요`}</p>
+      {modal === 'cleared' && (
+        <Modal label="레벨 통과">
+          <span className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-accent text-plum-800"><Icon name="party" size={28} /></span>
+          <h2 className="font-display text-display text-brand-strong">레벨 {L} 통과!</h2>
+          <p className="text-sm leading-relaxed">
+            연습 {PRACTICE}문제를 모두 풀었어요.
+            <br />
+            {L < 6 ? <><b>레벨 {L + 1} &apos;{LESSONS[(L + 1) as Level].title}&apos;</b>{iGa(LESSONS[(L + 1) as Level].title)} 열렸어요.</> : <b>모든 기법을 배웠어요!</b>}
+          </p>
           {L < 6 ? (
-            <Link href={`/learn/${L + 1}`} className={btn}>레벨 {L + 1} 배우기 →</Link>
+            <Link href={`/learn/${L + 1}`} className={btn.primary}>레벨 {L + 1} 시작하기</Link>
           ) : (
-            <Link href="/stages" className={btn}>스테이지 도전하기 →</Link>
+            <Link href="/stages" className={btn.primary}>스테이지 LV.81+ 도전하기</Link>
           )}
-          <Link href="/learn" className="text-sm text-slate-600">레벨 지도로</Link>
-        </section>
+          <Link href="/learn" className="inline-flex min-h-11 items-center justify-center text-sm font-medium text-plum-800 underline underline-offset-4">배우기 지도로</Link>
+        </Modal>
       )}
     </>
   );

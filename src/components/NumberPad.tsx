@@ -1,42 +1,70 @@
-type Props = {
-  onDigit: (d: number) => void;
-  onErase: () => void;
-  onUndo: () => void;
-  memoMode: boolean;
-  onMemo: () => void;
-  autoCands: boolean;
-  onAuto: () => void;
-  disabled?: boolean;
-};
+import { Icon, type IconName } from './ui';
 
-const tool = 'rounded-lg border border-slate-300 bg-white py-2 text-sm text-slate-700 active:bg-slate-100 disabled:opacity-40';
-
-export function NumberPad({ onDigit, onErase, onUndo, memoMode, onMemo, autoCands, onAuto, disabled }: Props) {
+// 숫자 9칸. 아래 작은 숫자는 판에 더 넣을 수 있는 개수, 다 쓰면 체크.
+export function NumberPad({ left, onDigit, disabled }: { left: number[]; onDigit: (d: number) => void; disabled?: boolean }) {
   return (
-    <div className="flex w-full max-w-[28rem] flex-col gap-2">
-      <div className="grid grid-cols-9 gap-1">
-        {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((d) => (
+    <div className="grid grid-cols-9 gap-1">
+      {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((d) => {
+        const done = left[d] <= 0;
+        return (
           <button
             key={d}
             type="button"
             disabled={disabled}
             onClick={() => onDigit(d)}
-            className="rounded-lg bg-indigo-50 py-3 text-xl font-medium text-indigo-800 active:bg-indigo-200 disabled:opacity-40"
+            aria-label={`${d}${done ? ', 다 씀' : `, ${left[d]}개 남음`}`}
+            className={`flex h-14 flex-col items-center justify-center gap-0.5 rounded-md transition-[transform,background-color] duration-[120ms] active:scale-[0.97] disabled:opacity-40 ${
+              done ? 'text-brand-strong opacity-50 shadow-[inset_0_0_0_1.5px_var(--color-brand)]' : 'bg-primary text-white active:bg-primary-pressed'}`}
           >
-            {d}
+            <span className="font-num text-[22px] leading-none font-black">{d}</span>
+            <span className="text-caption leading-none">{done ? <Icon name="check" size={16} /> : left[d]}</span>
           </button>
-        ))}
-      </div>
-      <div className="grid grid-cols-4 gap-1">
-        <button type="button" className={tool} disabled={disabled} onClick={onErase}>지우기</button>
-        <button type="button" className={`${tool} ${memoMode ? 'border-indigo-600 bg-indigo-600 text-white' : ''}`} disabled={disabled} onClick={onMemo} aria-pressed={memoMode}>
-          메모 {memoMode ? 'ON' : 'OFF'}
-        </button>
-        <button type="button" className={tool} disabled={disabled} onClick={onUndo}>되돌리기</button>
-        <button type="button" className={`${tool} ${autoCands ? 'border-indigo-600 text-indigo-700' : ''}`} onClick={onAuto} aria-pressed={autoCands}>
-          자동 후보
-        </button>
-      </div>
+        );
+      })}
+    </div>
+  );
+}
+
+export type ToolId = 'hint' | 'auto' | 'memo' | 'erase' | 'undo';
+const TOOL: Record<ToolId, [IconName, string]> = {
+  hint: ['hint', '힌트'], auto: ['auto', '자동 후보'], memo: ['memo', '메모'], erase: ['erase', '지우기'], undo: ['undo', '되돌리기'],
+};
+
+type ToolBarProps = {
+  tools: ToolId[];
+  on: Partial<Record<ToolId, boolean>>; // 켜진 도구(메모·자동 후보)
+  disabled: Partial<Record<ToolId, boolean>>;
+  badge?: number | null; // 힌트 남은 횟수
+  onTool: (t: ToolId) => void;
+};
+
+export function ToolBar({ tools, on, disabled, badge, onTool }: ToolBarProps) {
+  return (
+    <div className="flex gap-1">
+      {tools.map((t) => {
+        const [icon, label] = TOOL[t];
+        const pressed = t === 'memo' || t === 'auto' ? !!on[t] : undefined;
+        return (
+          <button
+            key={t}
+            type="button"
+            onClick={() => onTool(t)}
+            disabled={disabled[t]}
+            aria-pressed={pressed}
+            aria-label={t === 'hint' && badge != null ? `${label}, ${badge}번 남음` : label}
+            className={`relative flex min-h-12 flex-1 flex-col items-center justify-center gap-0.5 rounded-md py-1.5 text-caption transition-[transform,background-color] duration-[120ms] active:scale-[0.97] disabled:opacity-40 ${
+              pressed ? 'bg-primary font-bold text-white' : 'text-plum-800 active:bg-sunken'}`}
+          >
+            <Icon name={icon} size={24} className={pressed ? '' : 'text-brand-strong'} />
+            {label}
+            {t === 'hint' && badge != null && (
+              <span aria-hidden className="absolute top-0.5 right-[calc(50%-24px)] min-w-5 rounded-sm bg-primary px-1 font-num text-caption leading-5 font-bold text-white">
+                {badge}
+              </span>
+            )}
+          </button>
+        );
+      })}
     </div>
   );
 }

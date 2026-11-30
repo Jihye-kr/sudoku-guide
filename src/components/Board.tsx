@@ -20,26 +20,29 @@ const range = Array.from({ length: 81 }, (_, i) => i);
 export function Board({ grid, given, wrong, marks, selected = null, area = [], focus = [], target = [], bad = [], struck, onSelect }: BoardProps) {
   const peers = selected === null ? [] : PEERS[selected];
   const selDigit = selected === null ? 0 : grid[selected];
+  // 칸 바탕 우선순위와 색: docs/design-system.md §2 판 색
   const bg = (c: number) =>
-    c === selected ? 'bg-indigo-200'
-    : bad.includes(c) ? 'bg-red-100'
-    : target.includes(c) ? 'bg-emerald-200'
-    : focus.includes(c) ? 'bg-amber-200'
-    : area.includes(c) ? 'bg-amber-50'
-    : selDigit && grid[c] === selDigit ? 'bg-indigo-100'
-    : peers.includes(c) ? 'bg-slate-100'
-    : 'bg-white';
+    c === selected ? 'bg-plum-800 text-white shadow-[inset_0_0_0_2px_var(--color-accent)]'
+    : bad.includes(c) ? 'bg-danger-soft'
+    : target.includes(c) ? 'bg-success-soft'
+    : focus.includes(c) ? 'bg-accent shadow-[inset_0_0_0_2px_var(--color-plum-800)]'
+    : area.includes(c) ? 'bg-yellow-100'
+    : selDigit && grid[c] === selDigit ? 'bg-pink-100'
+    : peers.includes(c) ? 'bg-pink-50'
+    : 'bg-surface';
 
   return (
-    <div role="grid" aria-label="스도쿠 판" className="grid w-full max-w-[28rem] grid-cols-9 border-2 border-slate-800 select-none">
+    <div role="grid" aria-label="스도쿠 판" className="grid w-full grid-cols-9 overflow-hidden rounded-lg border-[3px] border-brand bg-surface select-none">
       {[0, 1, 2, 3, 4, 5, 6, 7, 8].map((r) => (
         <div role="row" key={r} className="contents">
           {range.slice(r * 9, r * 9 + 9).map((c) => {
             const v = grid[c];
             const col = colOf(c);
-            const edge = `${col % 3 === 2 && col < 8 ? 'border-r-2 border-r-slate-800' : col < 8 ? 'border-r border-r-slate-300' : ''} ${
-              r % 3 === 2 && r < 8 ? 'border-b-2 border-b-slate-800' : r < 8 ? 'border-b border-b-slate-300' : ''}`;
-            const color = given(c) ? 'font-bold text-slate-900' : wrong?.(c) ? 'text-red-600' : 'text-indigo-700';
+            const edge = `${col % 3 === 2 && col < 8 ? 'border-r-2 border-r-brand' : col < 8 ? 'border-r border-r-pink-200' : ''} ${
+              r % 3 === 2 && r < 8 ? 'border-b-2 border-b-brand' : r < 8 ? 'border-b border-b-pink-200' : ''}`;
+            const isWrong = wrong?.(c) ?? false;
+            const sel = c === selected;
+            const color = given(c) ? `font-black ${sel ? '' : 'text-ink-900'}` : `font-bold ${sel ? '' : isWrong ? 'text-danger' : 'text-brand-strong'}`;
             const strike = struck?.get(c) ?? 0;
             const small = v ? 0 : (marks?.[c] ?? 0) | strike;
             return (
@@ -47,18 +50,19 @@ export function Board({ grid, given, wrong, marks, selected = null, area = [], f
                 key={c}
                 type="button"
                 role="gridcell"
-                aria-label={`${rowOf(c) + 1}행 ${col + 1}열, ${v || '빈칸'}`}
+                aria-label={`${rowOf(c) + 1}행 ${col + 1}열, ${v || '빈칸'}${isWrong ? ', 틀림' : ''}`}
                 aria-selected={c === selected}
                 onClick={() => onSelect?.(c)}
                 disabled={!onSelect}
-                className={`relative aspect-square ${edge} ${bg(c)} flex items-center justify-center text-[clamp(1.1rem,5.5vw,1.6rem)] leading-none`}
+                className={`relative flex aspect-square items-center justify-center font-num text-[clamp(1.25rem,6vw,1.75rem)] leading-none ${edge} ${bg(c)}`}
               >
+                {isWrong && <span aria-hidden className="absolute top-0 right-0 border-t-[9px] border-l-[9px] border-t-danger border-l-transparent" />}
                 {v ? (
                   <span className={color}>{v}</span>
                 ) : small ? (
-                  <span className="grid h-full w-full grid-cols-3 grid-rows-3 p-px text-[clamp(0.5rem,2.2vw,0.7rem)] leading-none text-slate-500">
+                  <span className={`grid h-full w-full grid-cols-3 grid-rows-3 p-px font-sans text-[clamp(0.55rem,2.3vw,0.75rem)] leading-none font-medium ${sel ? 'text-white' : 'text-muted'}`}>
                     {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((d) => (
-                      <span key={d} className={`flex items-center justify-center ${strike & (1 << d) ? 'font-bold text-red-600 line-through' : ''}`}>
+                      <span key={d} className={`flex items-center justify-center ${strike & (1 << d) ? 'font-bold text-danger line-through' : ''}`}>
                         {bits(small).includes(d) ? d : ''}
                       </span>
                     ))}

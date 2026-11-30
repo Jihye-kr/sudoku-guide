@@ -64,3 +64,11 @@ export function noticeFor(p: Progress, n: number): Level | null {
 export const isFirstStageClear = (p: Progress, n: number) => p.stageStars[n] === undefined;
 
 export const starText = (n: number) => '★'.repeat(n) + '☆'.repeat(3 - n);
+
+// 지금 배울 레벨(모두 통과했으면 null), 지금 도전할 스테이지(모두 깼으면 null), 별 합계
+export const currentLevel = (p: Progress): Level | null => ([1, 2, 3, 4, 5, 6] as Level[]).find((L) => !p.learnCleared.includes(L)) ?? null;
+export function currentStage(p: Progress): number | null {
+  for (let n = 1; n <= STAGE_COUNT; n++) if (p.stageStars[n] === undefined) return n;
+  return null;
+}
+export const totalStars = (p: Progress) => Object.values(p.stageStars).reduce((a, b) => a + b, 0);

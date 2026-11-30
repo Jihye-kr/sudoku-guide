@@ -1,6 +1,104 @@
 @import "tailwindcss";
 
+/* sudoku vs 디자인 토큰 — 기준 문서: docs/design-system.md */
+
+/* 기본 색 */
+@theme {
+  --color-cream-50: #fdfbe0;
+  --color-cream-100: #f6f2c8;
+  --color-cream-200: #efe6be;
+  --color-pink-50: #fbeff7;
+  --color-pink-100: #f3d6ea;
+  --color-pink-200: #ebc6e0;
+  --color-pink-500: #c86fb0;
+  --color-pink-600: #b0509a;
+  --color-pink-700: #9c4889;
+  --color-plum-800: #7e3570;
+  --color-plum-900: #5a2450;
+  --color-yellow-100: #fff9d6;
+  --color-yellow-200: #fff3a6;
+  --color-violet-600: #6f5cb8;
+  --color-red-100: #fce4e7;
+  --color-red-600: #c8304a;
+  --color-green-100: #e3f2ea;
+  --color-green-600: #2f7d57;
+  --color-ink-600: #6b6168;
+  --color-ink-900: #3f3540;
+
+  --text-caption: 12px;
+  --text-caption--line-height: 1.4;
+  --text-title: 22px;
+  --text-title--line-height: 1.35;
+  --text-display: 30px;
+  --text-display--line-height: 1.15;
+  --text-hero: 44px;
+  --text-hero--line-height: 1;
+
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
+  --radius-2xl: 24px;
+
+  --shadow-card: 0 1px 0 rgb(126 53 112 / 0.12);
+  --shadow-float: 0 4px 14px rgb(126 53 112 / 0.14);
+  --shadow-node: 0 5px 0 #7e3570;
+}
+
+/* 의미 색과 글꼴 */
+@theme inline {
+  --color-bg: var(--color-cream-50);
+  --color-surface: #ffffff;
+  --color-sunken: var(--color-cream-100);
+  --color-text: var(--color-ink-900);
+  --color-muted: var(--color-ink-600);
+  --color-brand: var(--color-pink-500);
+  --color-brand-strong: var(--color-pink-700);
+  --color-primary: var(--color-pink-600);
+  --color-primary-pressed: var(--color-plum-800);
+  --color-accent: var(--color-yellow-200);
+  --color-danger: var(--color-red-600);
+  --color-danger-soft: var(--color-red-100);
+  --color-success: var(--color-green-600);
+  --color-success-soft: var(--color-green-100);
+  --color-rival: var(--color-violet-600);
+  --color-line: rgb(126 53 112 / 0.12);
+  --color-scrim: rgb(30 15 30 / 0.5);
+  --color-toast: rgb(30 20 30 / 0.88);
+  --color-glow: rgb(255 243 166 / 0.45);
+
+  --font-sans: var(--font-noto), system-ui, sans-serif;
+  --font-display: var(--font-jua), var(--font-noto), sans-serif;
+  --font-num: var(--font-fraunces), Georgia, serif;
+}
+
+.font-num {
+  font-variation-settings: "SOFT" 100, "WONK" 1;
+}
+
 body {
-  background: #faf8f3;
-  color: #1e293b;
+  background: var(--color-bg);
+  color: var(--color-text);
+  -webkit-tap-highlight-color: transparent;
+}
+
+button,
+a {
+  touch-action: manipulation;
+}
+
+/* 키보드 포커스: 노란 링 + 자주 바깥 링 */
+:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px var(--color-plum-800);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }
