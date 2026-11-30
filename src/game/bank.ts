@@ -15,3 +15,12 @@ export function stagePuzzle(n: number): Puzzle {
 }
 
 export const levelPuzzles = (L: Level): Puzzle[] => bank.levels[L];
+
+export const LEVEL_TITLES: Record<Level, string> = {
+  1: '마지막 남은 칸',
+  2: '숨은 싱글',
+  3: '외톨이 후보',
+  4: '짝·세쌍',
+  5: '포인팅·박스-줄',
+  6: 'X-윙·XY-윙',
+};

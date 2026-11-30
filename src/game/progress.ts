@@ -43,3 +43,5 @@ export function noticeFor(p: Progress, n: number): Level | null {
 
 // 기록하기 전에 부른다.
 export const isFirstStageClear = (p: Progress, n: number) => p.stageStars[n] === undefined;
+
+export const starText = (n: number) => '★'.repeat(n) + '☆'.repeat(3 - n);
