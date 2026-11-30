@@ -42,7 +42,7 @@ export async function signIn(form: FormData): Promise<Result> {
 
 export async function signOut(): Promise<Result> {
   const sb = await createClient();
-  const { error } = await sb.auth.signOut();
+  const { error } = await sb.auth.signOut({ scope: 'local' });
   return error ? fail(authErrorKey(error)) : OK;
 }
 

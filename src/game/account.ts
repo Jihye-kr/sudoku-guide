@@ -34,7 +34,11 @@ const CODES = ['not_signed_in', 'locked', 'wrong_board', 'bad_input'];
 async function submit(sb: SupabaseClient, fn: string, args: object): Promise<SubmitResult> {
   try {
     const { data, error } = await sb.rpc(fn, args);
-    if (error) return { ok: false, error: CODES.includes(error.message) ? (error.message as SubmitError) : 'network' };
+    if (error) {
+      // 세션이 죽어 anon으로 나가면 42501, 만료된 JWT는 PGRST301
+      if (error.code === '42501' || error.code === 'PGRST301') return { ok: false, error: 'not_signed_in' };
+      return { ok: false, error: CODES.includes(error.message) ? (error.message as SubmitError) : 'network' };
+    }
     return { ok: true, pointsAdded: data.points_added, points: data.points };
   } catch {
     return { ok: false, error: 'network' };

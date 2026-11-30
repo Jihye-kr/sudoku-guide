@@ -31,10 +31,14 @@ export default function StagePage() {
   const [notice, setNotice] = useState<Level | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState<Result | null>(null);
+  const resultRef = useRef<Result | null>(null);
+  resultRef.current = result;
   const { save, run, retry, reset } = useSave();
 
   useEffect(() => {
     if (!account.ready) return;
+    // 결과 화면이 떠 있는 동안 로그인 상태가 바뀌어도 다시 시작하거나 이동하지 않는다(저장 안내에 '다시 로그인'이 보이게)
+    if (resultRef.current && valid) return;
     const p = accountRef.current.progress;
     if (!valid || !isStageOpen(p, n, signedIn)) return router.replace('/stages');
     setNotice(noticeFor(p, n));

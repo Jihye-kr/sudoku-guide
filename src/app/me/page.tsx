@@ -21,7 +21,14 @@ export default function Me() {
   }
   async function out() {
     leaving.current = true;
-    await signOut();
+    try {
+      const r = await signOut();
+      if (!r.ok) throw new Error('signout');
+    } catch {
+      leaving.current = false;
+      show('로그아웃하지 못했어요. 다시 시도해 주세요');
+      return;
+    }
     router.replace('/');
     void refresh();
   }

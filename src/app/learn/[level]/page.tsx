@@ -65,9 +65,13 @@ export default function LessonPage() {
   const [done, setDone] = useState(0);
   const { save, run, retry, reset } = useSave();
   const [modal, setModal] = useState<'example' | 'next' | 'cleared' | null>(null);
+  const modalRef = useRef(modal);
+  modalRef.current = modal;
 
   useEffect(() => {
     if (!account.ready) return;
+    // 통과/다음 화면이 떠 있는 동안 로그인 상태가 바뀌어도 초기화하지 않는다
+    if (modalRef.current === 'cleared' || modalRef.current === 'next') return;
     const p = accountRef.current.progress;
     if (!valid || !isLevelOpen(p, L)) return router.replace('/learn');
     // 연습 문제 순서는 클라이언트에서만 섞는다(서버 렌더와 어긋나지 않게).

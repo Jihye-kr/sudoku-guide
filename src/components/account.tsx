@@ -68,7 +68,11 @@ export function AccountProvider({ children }: { children: ReactNode }) {
         return GUEST_OK;
       }
       const r = await submitStage(sb, n, board, stars);
-      if (r.ok) await refresh();
+      if (r.ok) {
+        // 저장 직후 바로 반영한다(뒤따르는 refresh가 실패해도 다음 스테이지가 열리게)
+        setState((s) => ({ ...s, progress: recordStageIn(s.progress, n, stars), profile: s.profile && { ...s.profile, points: r.points } }));
+        await refresh();
+      }
       return r;
     },
     async recordLevel(L, ids, boards) {
@@ -80,7 +84,10 @@ export function AccountProvider({ children }: { children: ReactNode }) {
         return GUEST_OK;
       }
       const r = await submitLevel(sb, L, ids, boards);
-      if (r.ok) await refresh();
+      if (r.ok) {
+        setState((s) => ({ ...s, progress: recordLevelIn(s.progress, L), profile: s.profile && { ...s.profile, points: r.points } }));
+        await refresh();
+      }
       return r;
     },
     markNotice(L) {

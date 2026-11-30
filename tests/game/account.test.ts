@@ -6,7 +6,7 @@ type Fake = {
   user?: { id: string; email: string } | null;
   profiles?: object[]; stage_clears?: object[]; level_clears?: object[];
   errors?: Partial<Record<'profiles' | 'stage_clears' | 'level_clears', { message: string }>>;
-  rpc?: unknown; rpcError?: { message: string }; rpcThrows?: boolean;
+  rpc?: unknown; rpcError?: { message: string; code?: string }; rpcThrows?: boolean;
 };
 // from(t).select()와 rpc(name, args)만 흉내 낸 가짜. select 결과는 await할 수 있다.
 const calls: [string, unknown][] = [];
@@ -64,4 +64,9 @@ test('불러오기 실패 뒤 세션 판정', () => {
   expect(classifyAfterFetchError({ access_token: 't' }, null)).toBe('signed-in');
   expect(classifyAfterFetchError(null, { name: 'AuthSessionMissingError' })).toBe('guest');
   expect(classifyAfterFetchError(null, { name: 'AuthRetryableFetchError' })).toBe('signed-in');
+});
+
+test('권한 없음/만료된 JWT는 not_signed_in', async () => {
+  for (const code of ['42501', 'PGRST301'])
+    expect(await submitStage(fakeSb({ rpcError: { message: 'x', code } }), 1, 'b', 1)).toEqual({ ok: false, error: 'not_signed_in' });
 });
