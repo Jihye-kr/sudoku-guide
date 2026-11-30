@@ -1,0 +1,62 @@
+import { expect, test } from 'vitest';
+import {
+  EMPTY, isFirstStageClear, isLevelOpen, isStageOpen, loadProgress, markNotice, noticeFor, recordLevel, recordStage, saveProgress,
+} from '@/game/progress';
+
+const mem = () => {
+  const m = new Map<string, string>();
+  return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) };
+};
+
+test('저장 후 불러오기', () => {
+  const s = mem();
+  const p = recordStage(EMPTY, 1, 2);
+  saveProgress(p, s);
+  expect(loadProgress(s)).toEqual(p);
+});
+test('깨진 JSON·throw하는 저장소 → EMPTY', () => {
+  expect(loadProgress({ getItem: () => '{oops' })).toEqual(EMPTY);
+  expect(loadProgress({ getItem: () => { throw new Error('blocked'); } })).toEqual(EMPTY);
+  expect(loadProgress({ getItem: () => 'null' })).toEqual(EMPTY);
+  expect(() => saveProgress(EMPTY, { setItem: () => { throw new Error('quota'); } })).not.toThrow();
+});
+test('별은 더 좋은 기록만 남는다', () => expect(recordStage(recordStage(EMPTY, 5, 3), 5, 1).stageStars[5]).toBe(3));
+test('잠금', () => {
+  expect(isStageOpen(EMPTY, 1)).toBe(true);
+  expect(isStageOpen(EMPTY, 2)).toBe(false);
+  expect(isStageOpen(recordStage(EMPTY, 1, 1), 2)).toBe(true);
+  expect(isLevelOpen(EMPTY, 2)).toBe(false);
+  expect(isLevelOpen(recordLevel(EMPTY, 1), 2)).toBe(true);
+});
+test('안내는 레벨마다 한 번, 배운 레벨은 안내하지 않는다', () => {
+  expect(noticeFor(EMPTY, 26)).toBe(3);
+  expect(noticeFor(markNotice(EMPTY, 3), 27)).toBeNull();
+  expect(noticeFor(recordLevel(EMPTY, 3), 26)).toBeNull();
+});
+test('같은 레벨을 두 번 기록해도 한 번만 남는다', () => expect(recordLevel(recordLevel(EMPTY, 1), 1).learnCleared).toEqual([1]));
+test('첫 클리어', () => {
+  expect(isFirstStageClear(EMPTY, 1)).toBe(true);
+  expect(isFirstStageClear(recordStage(EMPTY, 1, 1), 1)).toBe(false);
+});
+test('저장된 진행도에 없는 필드가 있어도 EMPTY로 채운다', () =>
+  expect(loadProgress({ getItem: () => '{"learnCleared":[1]}' })).toEqual({ ...EMPTY, learnCleared: [1] }));
+
+test('필드 타입이 틀린 저장값은 그 필드만 EMPTY로 (I1)', () => {
+  expect(loadProgress({ getItem: () => '{"stageStars":null,"learnCleared":"x","noticesSeen":5}' })).toEqual(EMPTY);
+  expect(loadProgress({ getItem: () => '{"stageStars":{"1":7,"2":2,"x":3},"learnCleared":[1,9,"2"]}' })).toEqual({ ...EMPTY, stageStars: { 2: 2 }, learnCleared: [1] });
+  expect(loadProgress({ getItem: () => '[1,2]' })).toEqual(EMPTY);
+});
+test('기본 저장소가 막히면 이번 접속 동안은 메모리에 남긴다 (M5)', () => {
+  // vitest(node)에는 localStorage가 없어 기본 저장소 접근이 throw한다.
+  const p = recordStage(EMPTY, 1, 3);
+  saveProgress(p);
+  expect(loadProgress()).toEqual(p);
+});
+test('지금 레벨·스테이지·별 합계', async () => {
+  const { currentLevel, currentStage, totalStars } = await import('@/game/progress');
+  expect(currentLevel(EMPTY)).toBe(1);
+  expect(currentLevel({ ...EMPTY, learnCleared: [1, 2, 3, 4, 5, 6] })).toBeNull();
+  const p = recordStage(recordStage(EMPTY, 1, 3), 2, 2);
+  expect(currentStage(p)).toBe(3);
+  expect(totalStars(p)).toBe(5);
+});

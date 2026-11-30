@@ -1,103 +1,68 @@
-import Image from "next/image";
+'use client';
+
+import Link from 'next/link';
+import type { ReactNode } from 'react';
+import { Icon, ProgressBar, TabBar, TopBar, useProgress, type IconName } from '@/components/ui';
+import { LEVEL_TITLES, STAGE_COUNT } from '@/game/bank';
+import { currentLevel, currentStage, totalStars } from '@/game/progress';
+
+type CardProps = { href?: string; icon: IconName; title: string; desc: string; progress?: number; foot?: ReactNode; tone: 'brand' | 'surface' | 'off' };
+
+function HomeCard({ href, icon, title, desc, progress, foot, tone }: CardProps) {
+  const t = {
+    brand: { card: 'bg-primary text-white', icon: 'bg-white/20 text-white', desc: 'text-white' },
+    surface: { card: 'bg-surface shadow-card', icon: 'bg-sunken text-brand-strong', desc: 'text-muted' },
+    off: { card: 'bg-sunken', icon: 'bg-surface text-muted', desc: 'text-muted' },
+  }[tone];
+  const body = (
+    <>
+      <span className={`mb-1 grid h-11 w-11 place-items-center rounded-full ${t.icon}`}><Icon name={icon} size={24} /></span>
+      <span className={`text-lg font-bold ${tone === 'surface' ? 'text-plum-800' : ''}`}>{title}</span>
+      <span className={`text-sm ${t.desc}`}>{desc}</span>
+      {progress !== undefined && (
+        <ProgressBar value={progress} onBrand={tone === 'brand'} className="mt-2 w-full" />
+      )}
+      {foot && <span className={`mt-1 text-caption ${t.desc}`}>{foot}</span>}
+    </>
+  );
+  const cls = `flex flex-col items-center justify-center gap-1 rounded-xl px-5 py-5 text-center ${t.card}`;
+  return href ? (
+    <Link href={href} className={`${cls} transition-transform duration-[120ms] active:scale-[0.98]`}>{body}</Link>
+  ) : (
+    <div className={cls} aria-disabled>{body}</div>
+  );
+}
 
 export default function Home() {
-  return (
-    <div className="font-sans grid grid-rows-[20px_1fr_20px] items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20">
-      <main className="flex flex-col gap-[32px] row-start-2 items-center sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={180}
-          height={38}
-          priority
-        />
-        <ol className="font-mono list-inside list-decimal text-sm/6 text-center sm:text-left">
-          <li className="mb-2 tracking-[-.01em]">
-            Get started by editing{" "}
-            <code className="bg-black/[.05] dark:bg-white/[.06] font-mono font-semibold px-1 py-0.5 rounded">
-              src/app/page.tsx
-            </code>
-            .
-          </li>
-          <li className="tracking-[-.01em]">
-            Save and see your changes instantly.
-          </li>
-        </ol>
+  const p = useProgress();
+  if (!p) return null;
+  const L = currentLevel(p);
+  const n = currentStage(p);
+  const cleared = Object.keys(p.stageStars).length;
 
-        <div className="flex gap-4 items-center flex-col sm:flex-row">
-          <a
-            className="rounded-full border border-solid border-transparent transition-colors flex items-center justify-center bg-foreground text-background gap-2 hover:bg-[#383838] dark:hover:bg-[#ccc] font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 sm:w-auto"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
-            />
-            Deploy now
-          </a>
-          <a
-            className="rounded-full border border-solid border-black/[.08] dark:border-white/[.145] transition-colors flex items-center justify-center hover:bg-[#f2f2f2] dark:hover:bg-[#1a1a1a] hover:border-transparent font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 w-full sm:w-auto md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Read our docs
-          </a>
+  return (
+    <>
+      <TopBar />
+      <main className="flex flex-1 flex-col gap-3 px-4 pb-24">
+        <div className="my-2 flex flex-col items-center gap-1 text-center">
+          <h1 className="font-display text-title">오늘은 어떤 걸 풀어볼까요?</h1>
+          <p className="text-sm text-muted">기법을 배우고, 스테이지로 실력을 확인해요</p>
         </div>
+        <HomeCard
+          tone="brand" href={L ? `/learn/${L}` : '/learn'} icon="learn" title="배우기"
+          desc="사람이 실제로 쓰는 풀이 기법 6가지"
+          progress={p.learnCleared.length / 6}
+          foot={L ? `레벨 ${L} · ${LEVEL_TITLES[L]} 배우는 중` : '모든 기법을 배웠어요'}
+        />
+        <HomeCard
+          tone="surface" href={n ? `/stages/${n}` : '/stages'} icon="stage" title="스테이지"
+          desc="LV.1부터 100까지 하나씩 깨 나가요"
+          progress={cleared / STAGE_COUNT}
+          foot={<>{n ? `LV.${n} 도전 중` : '모두 깼어요'} · <Icon name="star" size={16} className="text-brand" /> {totalStars(p)}</>}
+        />
+        <HomeCard tone="off" icon="bolt" title="친구 대결" desc="곧 열려요" />
       </main>
-      <footer className="row-start-3 flex gap-[24px] flex-wrap items-center justify-center">
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/file.svg"
-            alt="File icon"
-            width={16}
-            height={16}
-          />
-          Learn
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
-          />
-          Examples
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to nextjs.org →
-        </a>
-      </footer>
-    </div>
+      <TabBar active="/" />
+    </>
   );
 }
