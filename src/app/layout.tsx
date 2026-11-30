@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import { Fraunces, Jua, Noto_Sans_KR } from 'next/font/google';
+import { AccountProvider } from '@/components/account';
 import './globals.css';
 
 // 글꼴 역할: 숫자·로고 Fraunces / 한글 제목 Jua / 본문 Noto Sans KR (docs/design-system.md §3)
@@ -18,7 +19,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     <html lang="ko" className={`${fraunces.variable} ${jua.variable} ${noto.variable}`}>
       <body className="font-sans antialiased">
-        <div className="mx-auto flex min-h-dvh w-full max-w-[480px] flex-col">{children}</div>
+        <div className="mx-auto flex min-h-dvh w-full max-w-[480px] flex-col"><AccountProvider>{children}</AccountProvider></div>
       </body>
     </html>
   );

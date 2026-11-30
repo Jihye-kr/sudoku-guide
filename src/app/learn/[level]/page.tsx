@@ -2,9 +2,10 @@
 
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Board, stepMarks } from '@/components/Board';
 import { Game } from '@/components/Game';
+import { useAccount } from '@/components/account';
 import { BackBar, btn, Chip, Icon, Modal } from '@/components/ui';
 import { guidedExample, LESSONS } from '@/content/lessons';
 import { applyStep, computeCandidates, parse } from '@/engine/board';
@@ -12,7 +13,7 @@ import { mulberry32, shuffle } from '@/engine/generator';
 import { LEVEL_OF } from '@/engine/solver';
 import type { Level } from '@/engine/types';
 import { levelPuzzles } from '@/game/bank';
-import { isLevelOpen, loadProgress, recordLevel, saveProgress } from '@/game/progress';
+import { isLevelOpen } from '@/game/progress';
 
 const PRACTICE = 5;
 type Phase = 0 | 1 | 2; // ① 설명 ② 같이 풀기 ③ 연습
@@ -49,6 +50,10 @@ function Figure({ level }: { level: Level }) {
 export default function LessonPage() {
   const L = Number(useParams<{ level: string }>().level) as Level;
   const router = useRouter();
+  const account = useAccount();
+  const accountRef = useRef(account);
+  accountRef.current = account;
+  const solvedRef = useRef<{ id: string; board: string }[]>([]);
   const valid = [1, 2, 3, 4, 5, 6].includes(L);
   const [ready, setReady] = useState(false);
   const [cleared, setCleared] = useState(false); // 이미 통과한 레벨이면 탭을 자유롭게 오간다
@@ -60,7 +65,8 @@ export default function LessonPage() {
   const [modal, setModal] = useState<'example' | 'next' | 'cleared' | null>(null);
 
   useEffect(() => {
-    const p = loadProgress();
+    if (!account.ready) return;
+    const p = accountRef.current.progress;
     if (!valid || !isLevelOpen(p, L)) return router.replace('/learn');
     // 연습 문제 순서는 클라이언트에서만 섞는다(서버 렌더와 어긋나지 않게).
     setOrder(shuffle(levelPuzzles(L).slice(1).map((_, i) => i + 1), mulberry32(Date.now())).slice(0, PRACTICE));
@@ -69,9 +75,10 @@ export default function LessonPage() {
     setReachedPhase(0);
     setStep(0);
     setDone(0);
+    solvedRef.current = [];
     setModal(null);
     setReady(true);
-  }, [L, valid, router]);
+  }, [L, valid, router, account.ready]);
 
   const example = useMemo(() => {
     if (!valid) return null;
@@ -86,12 +93,16 @@ export default function LessonPage() {
     if (ph > reachedPhase) setReachedPhase(ph);
     setModal(null);
   };
-  const solved = () => {
+  const solved = (id: string, board: string) => {
     const n = done + 1;
+    solvedRef.current.push({ id, board });
     if (n === PRACTICE) {
-      saveProgress(recordLevel(loadProgress(), L));
-      setCleared(true);
-      setModal('cleared');
+      const s = solvedRef.current;
+      // 결과(승점·오류 안내)는 Task 5에서 보여준다. 지금은 흐름만 그대로 둔다.
+      void account.recordLevel(L, s.map((x) => x.id), s.map((x) => x.board)).then(() => {
+        setCleared(true);
+        setModal('cleared');
+      });
     } else setModal('next');
   };
   const tabs = ['① 설명', `② 같이 풀기${phase === 1 ? ` ${step + 1}/${example.steps.length}` : ''}`, `③ 연습 ${done}/${PRACTICE}`];
@@ -141,7 +152,7 @@ export default function LessonPage() {
               puzzle={p.puzzle}
               solution={p.solution}
               hintLimit={null}
-              onDone={solved}
+              onDone={(r) => solved(p.id, r.board)}
               status={() => (
                 <div className="flex items-center justify-between gap-2">
                   <Chip>레벨 {L} · {lesson.title}</Chip>

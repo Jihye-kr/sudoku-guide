@@ -2,7 +2,8 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
-import { Badge, Icon, Stars, TabBar, TopBar, useProgress } from '@/components/ui';
+import { Badge, Icon, Stars, TabBar, TopBar } from '@/components/ui';
+import { useAccount } from '@/components/account';
 import type { Level } from '@/engine/types';
 import { LEVEL_TITLES, STAGE_COUNT, stageLevel } from '@/game/bank';
 import { currentStage, isStageOpen, totalStars, type Progress } from '@/game/progress';
@@ -10,7 +11,7 @@ import { currentStage, isStageOpen, totalStars, type Progress } from '@/game/pro
 const stages = Array.from({ length: STAGE_COUNT }, (_, i) => i + 1);
 const LEVELS: Level[] = [1, 2, 3, 4, 5, 6];
 
-function Band({ L, p, cur, open, onToggle }: { L: Level; p: Progress; cur: number | null; open: boolean; onToggle: () => void }) {
+function Band({ L, p, signedIn, cur, open, onToggle }: { L: Level; p: Progress; signedIn: boolean; cur: number | null; open: boolean; onToggle: () => void }) {
   const ns = stages.filter((n) => stageLevel(n) === L);
   const cleared = ns.filter((n) => p.stageStars[n]).length;
   const starSum = ns.reduce((a, n) => a + (p.stageStars[n] ?? 0), 0);
@@ -37,7 +38,7 @@ function Band({ L, p, cur, open, onToggle }: { L: Level; p: Progress; cur: numbe
         <div className="mt-2 grid grid-cols-5 gap-2">
           {ns.map((n) => {
             const st = p.stageStars[n];
-            const unlocked = isStageOpen(p, n);
+            const unlocked = isStageOpen(p, n, signedIn);
             const cls = 'flex h-14 flex-col items-center justify-center gap-0.5 rounded-md';
             if (!unlocked)
               return (
@@ -61,10 +62,10 @@ function Band({ L, p, cur, open, onToggle }: { L: Level; p: Progress; cur: numbe
 }
 
 export default function StagesPage() {
-  const p = useProgress();
-  const cur = p ? currentStage(p) : null;
+  const { ready, profile, progress: p } = useAccount();
+  const cur = ready ? currentStage(p) : null;
   const [toggled, setToggled] = useState<Record<number, boolean>>({});
-  if (!p) return null;
+  if (!ready) return null;
   // 지금 도전 중인 구간만 펼치고 나머지는 접는다. 누르면 바뀐다.
   const curBand = stageLevel(cur ?? STAGE_COUNT);
   const isOpen = (L: Level) => toggled[L] ?? L === curBand;
@@ -80,7 +81,7 @@ export default function StagesPage() {
           </span>
         </div>
         {LEVELS.map((L) => (
-          <Band key={L} L={L} p={p} cur={cur} open={isOpen(L)} onToggle={() => setToggled({ ...toggled, [L]: !isOpen(L) })} />
+          <Band key={L} L={L} p={p} signedIn={!!profile} cur={cur} open={isOpen(L)} onToggle={() => setToggled({ ...toggled, [L]: !isOpen(L) })} />
         ))}
       </main>
       <TabBar active="/stages" />

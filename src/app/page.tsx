@@ -2,7 +2,8 @@
 
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { Icon, ProgressBar, TabBar, TopBar, useProgress, type IconName } from '@/components/ui';
+import { Icon, ProgressBar, TabBar, TopBar, type IconName } from '@/components/ui';
+import { useAccount } from '@/components/account';
 import { LEVEL_TITLES, STAGE_COUNT } from '@/game/bank';
 import { currentLevel, currentStage, totalStars } from '@/game/progress';
 
@@ -34,8 +35,8 @@ function HomeCard({ href, icon, title, desc, progress, foot, tone }: CardProps) 
 }
 
 export default function Home() {
-  const p = useProgress();
-  if (!p) return null;
+  const { ready, progress: p } = useAccount();
+  if (!ready) return null;
   const L = currentLevel(p);
   const n = currentStage(p);
   const cleared = Object.keys(p.stageStars).length;

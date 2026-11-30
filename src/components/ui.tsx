@@ -3,7 +3,6 @@
 // sudoku vs 공통 UI. 규격은 docs/design-system.md §5.
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { loadProgress, type Progress } from '@/game/progress';
 
 /* ---------- 아이콘 (와이어프레임 세트: 24 격자, 선 2px, 둥근 끝) ---------- */
 const ICONS = {
@@ -210,11 +209,4 @@ export function useToast(): [ReactNode, (msg: string) => void] {
     </div>
   );
   return [node, show];
-}
-
-// 저장된 진행도. 서버 렌더와 첫 렌더에는 null(localStorage가 없다) → 로딩 중에는 아무것도 그리지 않는다.
-export function useProgress(): Progress | null {
-  const [p, setP] = useState<Progress | null>(null);
-  useEffect(() => setP(loadProgress()), []);
-  return p;
 }

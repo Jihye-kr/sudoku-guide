@@ -60,3 +60,9 @@ test('지금 레벨·스테이지·별 합계', async () => {
   expect(currentStage(p)).toBe(3);
   expect(totalStars(p)).toBe(5);
 });
+
+test('비로그인은 LV.10까지만', () => {
+  const p: Record<number, 1 | 2 | 3> = Object.fromEntries(Array.from({ length: 10 }, (_, i) => [i + 1, 3]));
+  expect(isStageOpen({ ...EMPTY, stageStars: p }, 11, false)).toBe(false);
+  expect(isStageOpen({ ...EMPTY, stageStars: p }, 11, true)).toBe(true);
+});

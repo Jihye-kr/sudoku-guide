@@ -1,0 +1,77 @@
+'use client';
+
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import type { Level } from '@/engine/types';
+import { fetchAccount, submitLevel, submitStage, type Profile, type SubmitResult } from '@/game/account';
+import { EMPTY, loadProgress, markNotice as markNoticeIn, recordLevel as recordLevelIn, recordStage as recordStageIn, saveProgress, type Progress } from '@/game/progress';
+import { createClient } from '@/lib/supabase/client';
+
+type Account = {
+  ready: boolean;
+  profile: Profile | null;
+  progress: Progress;
+  recordStage(n: number, board: string, stars: 1 | 2 | 3): Promise<SubmitResult>;
+  recordLevel(L: Level, puzzleIds: string[], boards: string[]): Promise<SubmitResult>;
+  markNotice(L: Level): void;
+  refresh(): Promise<void>;
+};
+
+const Ctx = createContext<Account | null>(null);
+const GUEST_OK: SubmitResult = { ok: true, pointsAdded: 0, points: 0 };
+
+export function AccountProvider({ children }: { children: ReactNode }) {
+  const [state, setState] = useState<{ ready: boolean; profile: Profile | null; progress: Progress }>({ ready: false, profile: null, progress: EMPTY });
+  const sb = useMemo(() => createClient(), []);
+
+  const refresh = useCallback(async () => {
+    let acc = null;
+    try { acc = await fetchAccount(sb); } catch { /* 불러오지 못하면 비로그인처럼 */ }
+    setState({ ready: true, profile: acc?.profile ?? null, progress: acc?.progress ?? loadProgress() });
+  }, [sb]);
+
+  useEffect(() => {
+    void refresh();
+    const { data } = sb.auth.onAuthStateChange(() => void refresh());
+    return () => data.subscription.unsubscribe();
+  }, [sb, refresh]);
+
+  const value = useMemo<Account>(() => ({
+    ...state,
+    refresh,
+    async recordStage(n, board, stars) {
+      if (!state.profile) {
+        const p = recordStageIn(loadProgress(), n, stars);
+        saveProgress(p);
+        setState((s) => ({ ...s, progress: p }));
+        return GUEST_OK;
+      }
+      const r = await submitStage(sb, n, board, stars);
+      if (r.ok) await refresh();
+      return r;
+    },
+    async recordLevel(L, ids, boards) {
+      if (!state.profile) {
+        const p = recordLevelIn(loadProgress(), L);
+        saveProgress(p);
+        setState((s) => ({ ...s, progress: p }));
+        return GUEST_OK;
+      }
+      const r = await submitLevel(sb, L, ids, boards);
+      if (r.ok) await refresh();
+      return r;
+    },
+    markNotice(L) {
+      const p = markNoticeIn(loadProgress(), L);
+      saveProgress(p);
+      setState((s) => ({ ...s, progress: { ...s.progress, noticesSeen: p.noticesSeen } }));
+    },
+  }), [state, sb, refresh]);
+
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
+
+export function useAccount(): Account {
+  const a = useContext(Ctx);
+  if (!a) throw new Error('AccountProvider 안에서만 쓸 수 있어요');
+  return a;
+}

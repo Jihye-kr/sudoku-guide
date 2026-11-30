@@ -1,0 +1,44 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
+import type { Level } from '@/engine/types';
+import { loadProgress, type Progress } from './progress';
+
+export type Profile = { id: string; nickname: string; friendCode: string; points: number; email: string };
+export type SubmitError = 'not_signed_in' | 'locked' | 'wrong_board' | 'bad_input' | 'network';
+export type SubmitResult = { ok: true; pointsAdded: number; points: number } | { ok: false; error: SubmitError };
+
+// 로그인 안 했으면 null. RLS가 본인 행만 돌려준다. noticesSeen은 이 기기(localStorage)에서 가져온다.
+export async function fetchAccount(sb: SupabaseClient): Promise<{ profile: Profile; progress: Progress } | null> {
+  const { data: { user } } = await sb.auth.getUser();
+  if (!user) return null;
+  const [pr, st, lv] = await Promise.all([
+    sb.from('profiles').select('id, nickname, friend_code, points'),
+    sb.from('stage_clears').select('stage, stars'),
+    sb.from('level_clears').select('level'),
+  ]);
+  const row = pr.data?.[0];
+  if (!row) return null;
+  return {
+    profile: { id: row.id, nickname: row.nickname, friendCode: row.friend_code, points: row.points, email: user.email ?? '' },
+    progress: {
+      learnCleared: (lv.data ?? []).map((r) => r.level as Level),
+      stageStars: Object.fromEntries((st.data ?? []).map((r) => [r.stage, r.stars])),
+      noticesSeen: loadProgress().noticesSeen,
+    },
+  };
+}
+
+const CODES = ['not_signed_in', 'locked', 'wrong_board', 'bad_input'];
+async function submit(sb: SupabaseClient, fn: string, args: object): Promise<SubmitResult> {
+  try {
+    const { data, error } = await sb.rpc(fn, args);
+    if (error) return { ok: false, error: CODES.includes(error.message) ? (error.message as SubmitError) : 'network' };
+    return { ok: true, pointsAdded: data.points_added, points: data.points };
+  } catch {
+    return { ok: false, error: 'network' };
+  }
+}
+
+export const submitStage = (sb: SupabaseClient, n: number, board: string, stars: 1 | 2 | 3) =>
+  submit(sb, 'submit_stage', { p_stage: n, p_board: board, p_stars: stars });
+export const submitLevel = (sb: SupabaseClient, L: Level, puzzleIds: string[], boards: string[]) =>
+  submit(sb, 'submit_level', { p_level: L, p_puzzle_ids: puzzleIds, p_boards: boards });

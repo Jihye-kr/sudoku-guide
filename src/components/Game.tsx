@@ -14,7 +14,7 @@ type GameProps = {
   puzzle: string;
   solution: string;
   hintLimit: number | null;
-  onDone?: (r: { stars: 1 | 2 | 3; mistakes: number; hintsUsed: number }) => void;
+  onDone?: (r: { stars: 1 | 2 | 3; mistakes: number; hintsUsed: number; board: string }) => void;
   guide?: Guide | null; // 예제 모드: 이 칸·숫자만 받는다
   guideTitle?: string;
   onGuideDone?: () => void;
@@ -43,7 +43,7 @@ export function Game({ puzzle, solution, hintLimit, onDone, guide, guideTitle, o
   useEffect(() => {
     if (s.done && !doneRef.current) {
       doneRef.current = true;
-      onDone?.({ stars: stars(s), mistakes: s.mistakes, hintsUsed: s.hintsUsed });
+      onDone?.({ stars: stars(s), mistakes: s.mistakes, hintsUsed: s.hintsUsed, board: s.grid.join('') });
     }
   }, [s, onDone]);
 

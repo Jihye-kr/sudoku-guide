@@ -52,7 +52,9 @@ const add = (xs: Level[], L: Level) => (xs.includes(L) ? xs : [...xs, L]);
 export const recordLevel = (p: Progress, L: Level): Progress => ({ ...p, learnCleared: add(p.learnCleared, L) });
 export const markNotice = (p: Progress, L: Level): Progress => ({ ...p, noticesSeen: add(p.noticesSeen, L) });
 
-export const isStageOpen = (p: Progress, n: number) => n === 1 || p.stageStars[n - 1] !== undefined;
+export const GUEST_STAGE_LIMIT = 10;
+export const isStageOpen = (p: Progress, n: number, signedIn = true) =>
+  (signedIn || n <= GUEST_STAGE_LIMIT) && (n === 1 || p.stageStars[n - 1] !== undefined);
 export const isLevelOpen = (p: Progress, L: Level) => L === 1 || p.learnCleared.includes((L - 1) as Level);
 
 export function noticeFor(p: Progress, n: number): Level | null {

@@ -2,14 +2,15 @@
 
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useAccount } from '@/components/account';
 import { Game } from '@/components/Game';
 import { BackBar, Badge, btn, Chip, Icon, Modal, Stars } from '@/components/ui';
 import type { Level } from '@/engine/types';
 import { LEVEL_TITLES, STAGE_COUNT, stageLevel, stagePuzzle } from '@/game/bank';
-import { isStageOpen, loadProgress, markNotice, noticeFor, recordStage, saveProgress } from '@/game/progress';
+import { isStageOpen, noticeFor } from '@/game/progress';
 
-type Result = { stars: 1 | 2 | 3; mistakes: number; hintsUsed: number };
+type Result = { stars: 1 | 2 | 3; mistakes: number; hintsUsed: number; board: string };
 
 const nextTip = (r: Result) =>
   r.stars === 3 ? '틀린 숫자도 힌트도 없이 풀었어요!'
@@ -19,6 +20,10 @@ const nextTip = (r: Result) =>
 export default function StagePage() {
   const n = Number(useParams<{ n: string }>().n);
   const router = useRouter();
+  const account = useAccount();
+  const accountRef = useRef(account);
+  accountRef.current = account;
+  const signedIn = !!account.profile;
   const valid = Number.isInteger(n) && n >= 1 && n <= STAGE_COUNT;
   const [ready, setReady] = useState(false);
   const [best, setBest] = useState<number | undefined>();
@@ -27,26 +32,28 @@ export default function StagePage() {
   const [result, setResult] = useState<Result | null>(null);
 
   useEffect(() => {
-    const p = loadProgress();
-    if (!valid || !isStageOpen(p, n)) return router.replace('/stages');
+    if (!account.ready) return;
+    const p = accountRef.current.progress;
+    if (!valid || !isStageOpen(p, n, signedIn)) return router.replace('/stages');
     setNotice(noticeFor(p, n));
     setBest(p.stageStars[n]);
     setResult(null);
     setReady(true);
-  }, [n, valid, router]);
+  }, [n, valid, router, account.ready, signedIn]);
 
   const onDone = useCallback(
     (r: Result) => {
-      const p = recordStage(loadProgress(), n, r.stars);
-      saveProgress(p);
-      setBest(p.stageStars[n]);
-      setResult(r);
+      // 결과(승점·오류 안내)는 Task 5에서 보여준다. 지금은 흐름만 그대로 둔다.
+      void accountRef.current.recordStage(n, r.board, r.stars).then(() => {
+        setBest((b) => Math.max(r.stars, b ?? 0));
+        setResult(r);
+      });
     },
     [n],
   );
 
   // 안내는 버튼을 눌렀을 때 본 것으로 저장한다(effect에서 저장하면 StrictMode의 두 번 실행에 안내가 사라진다).
-  const seen = () => notice !== null && saveProgress(markNotice(loadProgress(), notice));
+  const seen = () => notice !== null && account.markNotice(notice);
 
   if (!ready) return null;
   const puzzle = stagePuzzle(n);
