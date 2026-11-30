@@ -2,6 +2,7 @@ import { expect, test } from 'vitest';
 import { fetchAccount, submitLevel, submitStage } from '@/game/account';
 
 type Fake = {
+  userError?: { name: string; message: string };
   user?: { id: string; email: string } | null;
   profiles?: object[]; stage_clears?: object[]; level_clears?: object[];
   errors?: Partial<Record<'profiles' | 'stage_clears' | 'level_clears', { message: string }>>;
@@ -11,7 +12,7 @@ type Fake = {
 const calls: [string, unknown][] = [];
 const fakeSb = (f: Fake) =>
   ({
-    auth: { getUser: async () => ({ data: { user: f.user ?? null } }) },
+    auth: { getUser: async () => ({ data: { user: f.user ?? null }, error: f.userError ?? null }) },
     from: (t: 'profiles' | 'stage_clears' | 'level_clears') => ({ select: async () => (f.errors?.[t] ? { data: null, error: f.errors[t] } : { data: f[t] ?? [], error: null }) }),
     rpc: async (name: string, args: unknown) => {
       calls.push([name, args]);
@@ -53,4 +54,8 @@ test('조회 오류는 null이 아니라 예외', async () => {
 });
 test('data가 객체가 아니면 network', async () => {
   expect(await submitStage(fakeSb({ rpc: null }), 1, 'b', 1)).toEqual({ ok: false, error: 'network' });
+});
+test('getUser 네트워크 오류는 예외, 세션 없음은 null', async () => {
+  await expect(fetchAccount(fakeSb({ userError: { name: 'AuthRetryableFetchError', message: 'offline' } }))).rejects.toThrow();
+  expect(await fetchAccount(fakeSb({ userError: { name: 'AuthSessionMissingError', message: 'no session' } }))).toBeNull();
 });

@@ -17,10 +17,11 @@ type Account = {
 };
 
 const Ctx = createContext<Account | null>(null);
+const NETWORK: SubmitResult = { ok: false, error: 'network' };
 const GUEST_OK: SubmitResult = { ok: true, pointsAdded: 0, points: 0 };
 
 export function AccountProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<{ ready: boolean; profile: Profile | null; progress: Progress }>({ ready: false, profile: null, progress: EMPTY });
+  const [state, setState] = useState<{ ready: boolean; profile: Profile | null; progress: Progress; error: boolean }>({ ready: false, profile: null, progress: EMPTY, error: false });
   const sb = useMemo(() => createClient(), []);
 
   const seq = useRef(0);
@@ -29,10 +30,16 @@ export function AccountProvider({ children }: { children: ReactNode }) {
     const id = ++seq.current; // 가장 나중에 시작한 불러오기만 상태를 바꾼다
     try {
       const acc = await fetchAccount(sb);
-      if (id === seq.current) setState({ ready: true, profile: acc?.profile ?? null, progress: acc?.progress ?? loadProgress() });
+      if (id === seq.current) setState({ ready: true, profile: acc?.profile ?? null, progress: acc?.progress ?? loadProgress(), error: false });
     } catch {
-      // 조회 실패: 로그인 상태를 지키려고 이전 상태를 그대로 둔다(처음이면 비어 있는 채로 ready).
-      if (id === seq.current) setState((s) => ({ ...s, ready: true }));
+      // 조회 실패. 세션이 있으면 로그인 중이므로 기기 진행도를 보여주거나 쓰지 않는다:
+      // 이전에 불러온 계정이 있으면 그대로 두고, 없으면 ready=false(화면은 비어 있음) + error.
+      // 세션이 없으면(getSession은 로컬 저장소만 읽는다) 비로그인으로 본다.
+      let hasSession = true;
+      try { hasSession = !!(await sb.auth.getSession()).data.session; } catch { /* 알 수 없으면 로그인 중으로 */ }
+      if (id !== seq.current) return;
+      if (!hasSession) setState({ ready: true, profile: null, progress: loadProgress(), error: false });
+      else setState((s) => (s.profile ? { ...s, error: true } : { ready: false, profile: null, progress: EMPTY, error: true }));
     }
   }, [sb]);
 
@@ -46,6 +53,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
     ...state,
     refresh,
     async recordStage(n, board, stars) {
+      if (state.error && !state.profile) return NETWORK;
       if (!state.profile) {
         const p = recordStageIn(loadProgress(), n, stars);
         saveProgress(p);
@@ -57,6 +65,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       return r;
     },
     async recordLevel(L, ids, boards) {
+      if (state.error && !state.profile) return NETWORK;
       if (!state.profile) {
         const p = recordLevelIn(loadProgress(), L);
         saveProgress(p);

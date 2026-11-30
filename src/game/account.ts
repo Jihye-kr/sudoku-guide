@@ -8,7 +8,9 @@ export type SubmitResult = { ok: true; pointsAdded: number; points: number } | {
 
 // 로그인 안 했으면 null. 조회 오류나 프로필 없음은 예외(비로그인으로 오해하지 않게). RLS가 본인 행만 돌려준다. noticesSeen은 이 기기(localStorage)에서 가져온다.
 export async function fetchAccount(sb: SupabaseClient): Promise<{ profile: Profile; progress: Progress } | null> {
-  const { data: { user } } = await sb.auth.getUser();
+  const { data: { user }, error } = await sb.auth.getUser();
+  // 세션 없음만 비로그인이다. 네트워크 오류 등은 예외로 알린다.
+  if (error && error.name !== 'AuthSessionMissingError') throw error;
   if (!user) return null;
   const [pr, st, lv] = await Promise.all([
     sb.from('profiles').select('id, nickname, friend_code, points'),
