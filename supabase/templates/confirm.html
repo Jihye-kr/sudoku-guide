@@ -1,0 +1,6 @@
+<div style="font-family:-apple-system,'Noto Sans KR',sans-serif;max-width:420px;margin:0 auto;padding:24px;color:#3f3540">
+  <h2 style="color:#7e3570;margin:0 0 12px">sudoku vs</h2>
+  <p>가입해 주셔서 고마워요. 아래 버튼을 누르면 이메일 확인이 끝나요.</p>
+  <p><a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email" style="display:inline-block;padding:14px 24px;border-radius:16px;background:#b0509a;color:#ffffff;font-weight:700;text-decoration:none">이메일 확인하기</a></p>
+  <p style="font-size:13px;color:#6b6168">버튼이 안 눌리면 아래 주소를 브라우저에 붙여 넣어 주세요.<br>{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&amp;type=email<br>직접 가입하지 않았다면 이 메일은 무시해 주세요.</p>
+</div>

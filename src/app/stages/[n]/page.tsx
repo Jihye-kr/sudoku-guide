@@ -2,14 +2,16 @@
 
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useAccount } from '@/components/account';
 import { Game } from '@/components/Game';
+import { SaveNote, useSave } from '@/components/save';
 import { BackBar, Badge, btn, Chip, Icon, Modal, Stars } from '@/components/ui';
 import type { Level } from '@/engine/types';
 import { LEVEL_TITLES, STAGE_COUNT, stageLevel, stagePuzzle } from '@/game/bank';
-import { isStageOpen, loadProgress, markNotice, noticeFor, recordStage, saveProgress } from '@/game/progress';
+import { GUEST_STAGE_LIMIT, isStageOpen, noticeFor } from '@/game/progress';
 
-type Result = { stars: 1 | 2 | 3; mistakes: number; hintsUsed: number };
+type Result = { stars: 1 | 2 | 3; mistakes: number; hintsUsed: number; board: string };
 
 const nextTip = (r: Result) =>
   r.stars === 3 ? '틀린 숫자도 힌트도 없이 풀었어요!'
@@ -19,34 +21,44 @@ const nextTip = (r: Result) =>
 export default function StagePage() {
   const n = Number(useParams<{ n: string }>().n);
   const router = useRouter();
+  const account = useAccount();
+  const accountRef = useRef(account);
+  accountRef.current = account;
+  const signedIn = !!account.profile;
   const valid = Number.isInteger(n) && n >= 1 && n <= STAGE_COUNT;
   const [ready, setReady] = useState(false);
   const [best, setBest] = useState<number | undefined>();
   const [notice, setNotice] = useState<Level | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState<Result | null>(null);
+  const resultRef = useRef<Result | null>(null);
+  resultRef.current = result;
+  const { save, run, retry, reset } = useSave();
 
   useEffect(() => {
-    const p = loadProgress();
-    if (!valid || !isStageOpen(p, n)) return router.replace('/stages');
+    if (!account.ready) return;
+    // 결과 화면이 떠 있는 동안 로그인 상태가 바뀌어도 다시 시작하거나 이동하지 않는다(저장 안내에 '다시 로그인'이 보이게)
+    if (resultRef.current && valid) return;
+    const p = accountRef.current.progress;
+    if (!valid || !isStageOpen(p, n, signedIn)) return router.replace('/stages');
     setNotice(noticeFor(p, n));
     setBest(p.stageStars[n]);
     setResult(null);
+    reset();
     setReady(true);
-  }, [n, valid, router]);
+  }, [n, valid, router, account.ready, signedIn, reset]);
 
   const onDone = useCallback(
     (r: Result) => {
-      const p = recordStage(loadProgress(), n, r.stars);
-      saveProgress(p);
-      setBest(p.stageStars[n]);
+      // 결과 화면은 바로 보여주고, 저장 결과(승점·실패 안내)는 그 아래에 붙인다. 최고 별은 저장된 뒤에만 바꾼다.
       setResult(r);
+      run(() => accountRef.current.recordStage(n, r.board, r.stars), () => setBest((b) => Math.max(r.stars, b ?? 0)));
     },
-    [n],
+    [n, run],
   );
 
   // 안내는 버튼을 눌렀을 때 본 것으로 저장한다(effect에서 저장하면 StrictMode의 두 번 실행에 안내가 사라진다).
-  const seen = () => notice !== null && saveProgress(markNotice(loadProgress(), notice));
+  const seen = () => notice !== null && account.markNotice(notice);
 
   if (!ready) return null;
   const puzzle = stagePuzzle(n);
@@ -101,14 +113,18 @@ export default function StagePage() {
             <div className="flex flex-wrap justify-center gap-2">
               <Chip>오답 {result.mistakes} · 힌트 {result.hintsUsed}</Chip>
               {best && best > result.stars && <Chip>최고 기록 별 {best}개</Chip>}
+              {save.status === 'ok' && <SaveNote save={save} retry={retry} label="첫 클리어" />}
             </div>
+            {save.status !== 'ok' && <SaveNote save={save} retry={retry} label="첫 클리어" />}
             <div className="flex-1" />
-            {n < STAGE_COUNT ? (
-              <Link href={`/stages/${n + 1}`} className={`${btn.primary} w-full`}>다음 스테이지 · LV.{n + 1}</Link>
-            ) : (
+            {n >= STAGE_COUNT || (!signedIn && n >= GUEST_STAGE_LIMIT) ? (
               <Link href="/stages" className={`${btn.primary} w-full`}>스테이지 지도로</Link>
+            ) : save.status !== 'ok' && best === undefined ? (
+              <button type="button" disabled className={`${btn.primary} w-full`}>다음 스테이지 · LV.{n + 1}</button>
+            ) : (
+              <Link href={`/stages/${n + 1}`} className={`${btn.primary} w-full`}>다음 스테이지 · LV.{n + 1}</Link>
             )}
-            <button type="button" onClick={() => { setResult(null); setAttempt((a) => a + 1); }} className={`${btn.line} w-full`}>다시 하기</button>
+            <button type="button" onClick={() => { setResult(null); reset(); setAttempt((a) => a + 1); }} className={`${btn.line} w-full`}>다시 하기</button>
           </div>
         </div>
       )}

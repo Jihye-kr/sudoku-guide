@@ -2,9 +2,10 @@
 
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { Icon, ProgressBar, TabBar, TopBar, useProgress, type IconName } from '@/components/ui';
+import { Icon, ProgressBar, TabBar, TopBar, type IconName } from '@/components/ui';
+import { useAccount } from '@/components/account';
 import { LEVEL_TITLES, STAGE_COUNT } from '@/game/bank';
-import { currentLevel, currentStage, totalStars } from '@/game/progress';
+import { currentLevel, currentStageFor, totalStars } from '@/game/progress';
 
 type CardProps = { href?: string; icon: IconName; title: string; desc: string; progress?: number; foot?: ReactNode; tone: 'brand' | 'surface' | 'off' };
 
@@ -34,10 +35,10 @@ function HomeCard({ href, icon, title, desc, progress, foot, tone }: CardProps) 
 }
 
 export default function Home() {
-  const p = useProgress();
-  if (!p) return null;
+  const { ready, profile, progress: p } = useAccount();
+  if (!ready) return null;
   const L = currentLevel(p);
-  const n = currentStage(p);
+  const n = currentStageFor(p, !!profile);
   const cleared = Object.keys(p.stageStars).length;
 
   return (
@@ -45,7 +46,7 @@ export default function Home() {
       <TopBar />
       <main className="flex flex-1 flex-col gap-3 px-4 pb-24">
         <div className="my-2 flex flex-col items-center gap-1 text-center">
-          <h1 className="font-display text-title">오늘은 어떤 걸 풀어볼까요?</h1>
+          <h1 className="font-display text-title">{profile ? `${profile.nickname} 님, 오늘도 한 판 해볼까요?` : '오늘은 어떤 걸 풀어볼까요?'}</h1>
           <p className="text-sm text-muted">기법을 배우고, 스테이지로 실력을 확인해요</p>
         </div>
         <HomeCard
@@ -58,7 +59,7 @@ export default function Home() {
           tone="surface" href={n ? `/stages/${n}` : '/stages'} icon="stage" title="스테이지"
           desc="LV.1부터 100까지 하나씩 깨 나가요"
           progress={cleared / STAGE_COUNT}
-          foot={<>{n ? `LV.${n} 도전 중` : '모두 깼어요'} · <Icon name="star" size={16} className="text-brand" /> {totalStars(p)}</>}
+          foot={<>{n ? `LV.${n} 도전 중` : profile ? '모두 깼어요' : '로그인하면 LV.11부터 이어서 해요'} · <Icon name="star" size={16} className="text-brand" /> {totalStars(p)}</>}
         />
         <HomeCard tone="off" icon="bolt" title="친구 대결" desc="곧 열려요" />
       </main>

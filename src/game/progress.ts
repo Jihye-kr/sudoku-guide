@@ -52,7 +52,9 @@ const add = (xs: Level[], L: Level) => (xs.includes(L) ? xs : [...xs, L]);
 export const recordLevel = (p: Progress, L: Level): Progress => ({ ...p, learnCleared: add(p.learnCleared, L) });
 export const markNotice = (p: Progress, L: Level): Progress => ({ ...p, noticesSeen: add(p.noticesSeen, L) });
 
-export const isStageOpen = (p: Progress, n: number) => n === 1 || p.stageStars[n - 1] !== undefined;
+export const GUEST_STAGE_LIMIT = 10;
+export const isStageOpen = (p: Progress, n: number, signedIn = true) =>
+  (signedIn || n <= GUEST_STAGE_LIMIT) && (n === 1 || p.stageStars[n - 1] !== undefined);
 export const isLevelOpen = (p: Progress, L: Level) => L === 1 || p.learnCleared.includes((L - 1) as Level);
 
 export function noticeFor(p: Progress, n: number): Level | null {
@@ -72,3 +74,8 @@ export function currentStage(p: Progress): number | null {
   return null;
 }
 export const totalStars = (p: Progress) => Object.values(p.stageStars).reduce((a, b) => a + b, 0);
+// 비로그인은 LV.10을 넘는 스테이지를 가리키지 않는다(null이면 "다 했어요" 또는 로그인 안내).
+export const currentStageFor = (p: Progress, signedIn: boolean): number | null => {
+  const n = currentStage(p);
+  return n !== null && !signedIn && n > GUEST_STAGE_LIMIT ? null : n;
+};

@@ -5,7 +5,8 @@ import { useState } from 'react';
 import { LESSONS } from '@/content/lessons';
 import type { Level } from '@/engine/types';
 import { currentLevel, isLevelOpen } from '@/game/progress';
-import { btn, Icon, Sheet, TabBar, TopBar, useProgress } from '@/components/ui';
+import { btn, Icon, LoginBanner, Sheet, TabBar, TopBar } from '@/components/ui';
+import { useAccount } from '@/components/account';
 
 // 아래(레벨 1)에서 위(마스터)로 올라가는 길. 좌표는 와이어프레임 그대로(304×452).
 const P: [number, number][] = [[214, 425], [90, 360], [214, 295], [90, 230], [214, 165], [90, 100], [152, 40]];
@@ -19,9 +20,9 @@ const DECO: [number, number, string][] = [[14, 30, '5'], [250, 50, '9'], [22, 18
 const LEVELS: Level[] = [1, 2, 3, 4, 5, 6];
 
 export default function LearnPage() {
-  const p = useProgress();
+  const { ready, progress: p } = useAccount();
   const [peek, setPeek] = useState<Level | null>(null);
-  if (!p) return null;
+  if (!ready) return null;
   const cur = currentLevel(p);
   const passed = p.learnCleared.length;
   const reached = cur ? cur - 1 : 6; // 핑크로 칠할 길 구간 수
@@ -35,6 +36,7 @@ export default function LearnPage() {
           <span className="rounded-full bg-sunken px-3 py-1 text-caption font-bold text-plum-800">{passed} / 6 통과</span>
         </div>
 
+        <LoginBanner>로그인하면 진행도가 계정에 저장되고 승점을 받아요</LoginBanner>
         <div className="relative mx-auto h-[452px] w-[304px]">
           {DECO.map(([x, y, n]) => (
             <span key={`${x}-${y}`} aria-hidden className="pointer-events-none absolute font-num text-[30px] font-black text-brand opacity-10" style={{ left: x, top: y }}>{n}</span>
