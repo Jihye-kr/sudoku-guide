@@ -1,8 +1,12 @@
-import { parse } from '@/engine/board';
+import { parse, format } from '@/engine/board';
+import { solveLogically } from '@/engine/solver';
+import type { Bank } from '@/engine/generator';
+import bankJson from '../../data/bank.json';
 import { getHint, hintText, TECHNIQUE_NAMES } from '@/engine/hint';
 import { SOLVED, blank } from './fixtures';
 
 const SOL = parse(SOLVED);
+const bank = bankJson as unknown as Bank;
 
 test('다 푼 판', () => expect(getHint(SOL, SOL)).toEqual({ kind: 'solved' }));
 test('오답 칸을 먼저 알려준다', () => {
@@ -24,3 +28,29 @@ test('문구', () => {
   expect(hintText({ kind: 'solved' }, 1)).toContain('다 풀었어요');
 });
 test('모든 기법에 이름이 있다', () => expect(Object.keys(TECHNIQUE_NAMES)).toHaveLength(11));
+
+test('제거 단계가 먼저 와도 힌트는 확정 하나로 끝나고, 앞 단계는 모두 제거다', () => {
+  let sawMulti = false;
+  for (const p of [...bank.levels[4], ...bank.levels[6]].slice(0, 30)) {
+    const sol = parse(p.solution);
+    let g = parse(p.puzzle);
+    for (let guard = 0; guard < 81; guard++) {
+      const r = getHint(g, sol);
+      if (r.kind === 'solved') break;
+      if (r.kind !== 'steps') throw new Error('오답 없는 판에서 error');
+      expect(r.steps.at(-1)!.placement).toBeDefined();
+      expect(r.steps.slice(0, -1).every((s) => !s.placement)).toBe(true);
+      expect(hintText(r, 3).split('\n')).toHaveLength(r.steps.length);
+      if (r.steps.length > 1) sawMulti = true;
+      const { cell, digit } = r.steps.at(-1)!.placement!;
+      g = [...g];
+      g[cell] = digit;
+    }
+    expect(format(g)).toBe(p.solution);
+  }
+  expect(sawMulti).toBe(true);
+});
+test('레벨 6 퍼즐의 판정에는 x-wing 또는 xy-wing 단계가 있다', () => {
+  const steps = solveLogically(parse(bank.levels[6][0].puzzle)).steps;
+  expect(steps.some((s) => s.technique === 'x-wing' || s.technique === 'xy-wing')).toBe(true);
+});
