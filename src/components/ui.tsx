@@ -91,7 +91,7 @@ export function Splash() {
       className="anim-fade fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-bg"
     >
       <span className="anim-pop"><Logo size="lg" /></span>
-      <p className="anim-in text-muted [animation-delay:250ms] [animation-fill-mode:both]">스도쿠를 푸는 방법을 알려주는 길잡이</p>
+      <p className="anim-in text-muted [animation-delay:250ms] [animation-fill-mode:both]">yes we are a gamer</p>
     </div>
   );
 }
