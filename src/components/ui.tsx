@@ -73,6 +73,29 @@ export function Logo({ size = 'md' }: { size?: 'md' | 'lg' }) {
   );
 }
 
+// 앱을 열 때 한 번(탭 세션마다) 로고 + 한 줄 설명을 띄운다. 탭하면 바로 넘어간다.
+// 서버에서는 보이는 상태로 그려야 첫 화면이 비쳐 보이지 않는다.
+export function Splash() {
+  const [state, setState] = useState<'show' | 'closing' | 'gone'>('show');
+  useEffect(() => {
+    try { if (sessionStorage.getItem('splash')) return setState('gone'); sessionStorage.setItem('splash', '1'); } catch {}
+    const t = setTimeout(() => setState('closing'), 1600);
+    return () => clearTimeout(t);
+  }, []);
+  if (state === 'gone') return null;
+  return (
+    <div
+      data-closing={state === 'closing' ? '' : undefined}
+      onClick={() => setState('closing')}
+      onAnimationEnd={() => state === 'closing' && setState('gone')}
+      className="anim-fade fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-bg"
+    >
+      <span className="anim-pop"><Logo size="lg" /></span>
+      <p className="anim-in text-muted [animation-delay:250ms] [animation-fill-mode:both]">스도쿠를 푸는 방법을 알려주는 길잡이</p>
+    </div>
+  );
+}
+
 // 오른쪽: 로그인하면 승점 알약 + 이니셜 아바타(→ /me), 아니면 "로그인" 알약(→ /login).
 function AccountSlot() {
   const { ready, profile } = useAccount();
