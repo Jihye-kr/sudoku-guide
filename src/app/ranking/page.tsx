@@ -38,7 +38,7 @@ export default function RankingPage() {
                   className={`flex min-h-14 items-center gap-3 rounded-xl px-4 py-2 ${me ? 'bg-primary text-white' : 'bg-surface shadow-card'}`}>
                   <span className={`w-7 shrink-0 text-center font-num text-lg font-black ${me ? '' : r.rank <= 3 ? 'text-brand' : 'text-muted'}`}>{r.rank}</span>
                   <span className="min-w-0 flex-1 truncate font-bold">{r.nickname}{me && <span className="ml-1 text-caption font-medium">(나)</span>}</span>
-                  <span className="font-num font-bold">{r.points.toLocaleString('ko-KR')}<span className="ml-0.5 text-caption">점</span></span>
+                  <span className="font-num font-bold">{r.points.toLocaleString('ko-KR')}<span className="ml-0.5 font-sans text-caption">점</span></span>
                 </li>
               );
             })}
