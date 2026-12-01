@@ -136,7 +136,7 @@ export default function BattleLobby() {
             {LEVELS.map((L) => (
               <button key={L} type="button" disabled={busy} onClick={() => send(L)}
                 className="flex min-h-14 flex-col items-start justify-center rounded-lg bg-surface px-4 py-2 text-left shadow-card active:bg-sunken">
-                <span className="font-num text-sm font-bold text-brand">레벨 {L}</span>
+                <span className="text-sm font-bold text-brand">레벨 <span className="font-num">{L}</span></span>
                 <span className="text-sm">{LEVEL_TITLES[L]}</span>
               </button>
             ))}

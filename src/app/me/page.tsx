@@ -49,7 +49,7 @@ export default function Me() {
 
         <section className="flex items-baseline justify-between rounded-xl bg-primary px-5 py-4 text-white">
           <span className="text-sm font-bold">총 승점</span>
-          <span className="font-num text-[32px] font-black">{profile.points}<span className="ml-1 text-base">점</span></span>
+          <span className="font-num text-[32px] font-black">{profile.points}<span className="ml-1 font-sans text-base">점</span></span>
         </section>
 
         <section className="rounded-xl bg-surface p-4 shadow-card">

@@ -226,7 +226,7 @@ export default function BattlePage() {
         <Modal label="대결 결과">
           <h2 className="font-display text-display text-brand-strong">{view.title}</h2>
           <p className="text-sm">{view.reason}</p>
-          <p className="font-num text-title font-black">+{view.points}<span className="ml-1 text-base">점</span></p>
+          <p className="font-num text-title font-black">+{view.points}<span className="ml-1 font-sans text-base">점</span></p>
           <Link href="/battle" className={btn.primary}>로비로</Link>
         </Modal>
       )}

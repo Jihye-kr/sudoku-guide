@@ -78,7 +78,7 @@ export default function FriendsPage() {
               <label htmlFor="code" className="text-caption font-bold text-brand-strong">친구 코드로 추가</label>
               <div className="flex gap-2">
                 <input id="code" value={code} onChange={(e) => setCode(e.target.value)} maxLength={8} autoCapitalize="characters" autoComplete="off" spellCheck={false}
-                  placeholder="6자리 코드" className="h-11 min-w-0 flex-1 rounded-md bg-sunken px-3 font-num text-base tracking-wider uppercase placeholder:normal-case placeholder:tracking-normal placeholder:text-muted" />
+                  placeholder="6자리 코드" className="h-11 min-w-0 flex-1 rounded-md bg-sunken px-3 font-num text-base tracking-wider uppercase placeholder:normal-case placeholder:tracking-normal placeholder:font-sans placeholder:text-muted" />
                 <button type="submit" className={btn.sm} disabled={busy || code.trim().length !== 6}>요청</button>
               </div>
             </form>
@@ -120,7 +120,7 @@ export default function FriendsPage() {
                 {friends.length === 0 && <li className="py-3 text-sm text-muted">아직 친구가 없어요. 친구에게 내 코드를 알려 주세요.</li>}
                 {friends.map((r) => (
                   <Row key={r.id} r={r}>
-                    <span className="font-num text-sm text-muted">{(r.points ?? 0).toLocaleString('ko-KR')}점</span>
+                    <span className="text-sm text-muted"><span className="font-num">{(r.points ?? 0).toLocaleString('ko-KR')}</span>점</span>
                     {confirming === r.id ? (
                       <>
                         <button type="button" className={`${small} text-muted active:bg-sunken`} onClick={() => setConfirming(null)}>그대로</button>
